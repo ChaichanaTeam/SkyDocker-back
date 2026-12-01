@@ -9,6 +9,10 @@ export const DEMO = `${BASE_URL}/api/demo`;
 export const OTP_CODE = env('OTP_CODE', '008967');
 export const PASSWORD = env('PILOT_PASSWORD', 'p455w0rd-load');
 
+// full - every flow; register - pilots only register (request-otp, verify-otp, register) and leave, no moderators
+export const MODE = env('MODE', 'full');
+export const REGISTER_ONLY = MODE === 'register';
+
 export const PILOTS = parseInt(env('PILOTS', '500'), 10);
 export const ARRIVAL_SECONDS = parseFloat(env('ARRIVAL_SECONDS', '300'));
 
@@ -19,8 +23,11 @@ export const MODERATOR_PASSWORD = env('MODERATOR_PASSWORD', 'loadtest-moderator'
 export const MODERATOR_REJECT_RATE = parseFloat(env('MODERATOR_REJECT_RATE', '0.1'));
 export const MODERATORS_DURATION = env('MODERATORS_DURATION', '');
 
-// Unique per run, emails and serials of earlier runs never collide
-export const RUN_ID = env('RUN_ID', Date.now().toString(36));
+// Unique per run, emails and serials of earlier runs never collide.
+// Init code runs in every VU, so the default is made once in setup() and handed to the VUs.
+export function newRunId() {
+    return env('RUN_ID', Date.now().toString(36));
+}
 
 // 1 is real time; 0.1 shrinks every wait for a quick smoke run (the flight itself stays 10 min on the server)
 export const TIME_SCALE = parseFloat(env('TIME_SCALE', '1'));

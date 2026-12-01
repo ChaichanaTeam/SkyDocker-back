@@ -2,7 +2,7 @@ import { check, sleep } from 'k6';
 import encoding from 'k6/encoding';
 import {
     CHECKIN_JITTER_DEG, CHECKIN_MINUTES, CHECKIN_POINT, COHORT_REGISTER_ONLY_SLOTS, COHORT_SUBMIT_AND_LEAVE_SLOTS,
-    MAP_CHANCE, OTP_CODE, PASSWORD, RUN_ID, TIME_SCALE, scaled,
+    MAP_CHANCE, OTP_CODE, PASSWORD, REGISTER_ONLY, TIME_SCALE, scaled,
 } from './config.js';
 import { expect, get, json, post, postMultipart } from './http.js';
 import { mapSession } from './map.js';
@@ -51,11 +51,12 @@ function fail(step, res) {
 }
 
 class Pilot {
-    constructor(index) {
+    constructor(index, runId) {
         this.index = index;
-        this.email = `lt_${RUN_ID}_${index}@skydocker-load.me`;
+        this.runId = runId;
+        this.email = `lt_${runId}_${index}@skydocker-load.me`;
         this.phone = `+4850${digits(7)}`;
-        this.pilotNumber = `POL-LT-${RUN_ID}-${index}`.toUpperCase();
+        this.pilotNumber = `POL-LT-${runId}-${index}`.toUpperCase();
         this.token = null;
         this.refreshToken = null;
         this.issuedAt = 0;
@@ -199,7 +200,7 @@ class Pilot {
 
         const created = post('POST pilots/me/drones', 'pilots/me/drones', {
             model_id: model.id,
-            serial_number: `LT-${RUN_ID}-${this.index}-${digits(4)}`.toUpperCase(),
+            serial_number: `LT-${this.runId}-${this.index}-${digits(4)}`.toUpperCase(),
             category: model.mtom < 250 ? 'c0' : 'c1',
         }, { token: this.fresh() });
         if (!check(created, { 'drone added': (res) => res.status === 201 && !!json(res, 'id') })) return fail('add-drone', created);
@@ -293,11 +294,12 @@ class Pilot {
     }
 }
 
-export function pilotJourney(index) {
-    const pilot = new Pilot(index);
+export function pilotJourney(index, runId) {
+    const pilot = new Pilot(index, runId);
     const cohort = cohortOf(index);
 
     if (!pilot.register()) return;
+    if (REGISTER_ONLY) return;
     sleep(scaled(between(1, 3)));
     pilot.lookAround();
 

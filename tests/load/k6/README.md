@@ -55,6 +55,7 @@ k6 run -e PILOTS=20 -e MODERATORS=2 -e ARRIVAL_SECONDS=20 -e TIME_SCALE=0.05 -e 
 | Variable | Default | Meaning |
 |---|---|---|
 | `BASE_URL` | `http://localhost:8000` | backend root |
+| `MODE` | `full` | `register`: pilots only register (request-otp, verify-otp, register) and leave, no moderators |
 | `PILOTS` | `500` | pilots, one VU each |
 | `ARRIVAL_SECONDS` | `300` | window over which the pilots arrive evenly |
 | `MODERATORS` | `20` | moderators, at most the number of seeded accounts |
