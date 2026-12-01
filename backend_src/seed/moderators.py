@@ -80,7 +80,7 @@ async def seed_moderators(profiles: list[SeedModerator], db: AsyncDBSession) -> 
             email=profile.email,
             first_name=profile.first_name,
             last_name=profile.last_name,
-            password_hash=hash_password(profile.password),
+            password_hash=await hash_password(profile.password),
         )
         # Another run may have created it meanwhile, the unique index (0145) rejects it then
         try:
