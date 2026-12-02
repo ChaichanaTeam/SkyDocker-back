@@ -25,11 +25,11 @@ from backend_src.models import Pilot
 from backend_src.api.shared_schemas import normalize_email
 
 
-def verify_pilot(pilot: Optional[Pilot], password: str) -> bool:
+async def verify_pilot(pilot: Optional[Pilot], password: str) -> bool:
     if pilot is None:
-        return security.dummy_verify_password()
+        return await security.dummy_verify_password()
 
-    return security.verify_password(password, pilot.password_hash)
+    return await security.verify_password(password, pilot.password_hash)
 
 
 def verify_token(payload: Optional[security.TokenPayload], type: security.TokenType) -> bool:
@@ -50,7 +50,7 @@ async def issue_token_pair(subject: str, redis: AsyncRedisSession) -> TokenPair:
 async def login(data: PilotLogin, db: AsyncDBSession, redis: AsyncRedisSession):
     pilot = await Queries.Pilot.get_by_email(data.email, db)
 
-    if not verify_pilot(pilot, data.password):
+    if not await verify_pilot(pilot, data.password):
         raise APIExceptions.unauthorized("Invalid email or password")
 
     return await issue_token_pair(str(pilot.id), redis) # type: ignore
@@ -115,7 +115,7 @@ async def register(data: PilotRegister, db: AsyncDBSession, redis: AsyncRedisSes
     pilot = Pilot(
         normalized_email=email_payload.sub,
         email=email_payload.email,
-        password_hash=security.hash_password(data.password),
+        password_hash=await security.hash_password(data.password),
     )
 
     try:
@@ -154,7 +154,7 @@ async def verify_reset_token(data: VerifyResetTokenRequest, db: AsyncDBSession, 
 
 
 async def reset_password(data: ResetPasswordRequest, db: AsyncDBSession, redis: AsyncRedisSession, pilot: Pilot):
-    pilot.password_hash = security.hash_password(data.new_password)
+    pilot.password_hash = await security.hash_password(data.new_password)
     pilot_id = str(pilot.id)
     await db.commit()
 

@@ -1,0 +1,124 @@
+{
+    "moderators": [
+        {
+            "email": "loadmod01@skydocker-load.me",
+            "first_name": "Load",
+            "last_name": "Moderator01",
+            "password": "loadtest-moderator"
+        },
+        {
+            "email": "loadmod02@skydocker-load.me",
+            "first_name": "Load",
+            "last_name": "Moderator02",
+            "password": "loadtest-moderator"
+        },
+        {
+            "email": "loadmod03@skydocker-load.me",
+            "first_name": "Load",
+            "last_name": "Moderator03",
+            "password": "loadtest-moderator"
+        },
+        {
+            "email": "loadmod04@skydocker-load.me",
+            "first_name": "Load",
+            "last_name": "Moderator04",
+            "password": "loadtest-moderator"
+        },
+        {
+            "email": "loadmod05@skydocker-load.me",
+            "first_name": "Load",
+            "last_name": "Moderator05",
+            "password": "loadtest-moderator"
+        },
+        {
+            "email": "loadmod06@skydocker-load.me",
+            "first_name": "Load",
+            "last_name": "Moderator06",
+            "password": "loadtest-moderator"
+        },
+        {
+            "email": "loadmod07@skydocker-load.me",
+            "first_name": "Load",
+            "last_name": "Moderator07",
+            "password": "loadtest-moderator"
+        },
+        {
+            "email": "loadmod08@skydocker-load.me",
+            "first_name": "Load",
+            "last_name": "Moderator08",
+            "password": "loadtest-moderator"
+        },
+        {
+            "email": "loadmod09@skydocker-load.me",
+            "first_name": "Load",
+            "last_name": "Moderator09",
+            "password": "loadtest-moderator"
+        },
+        {
+            "email": "loadmod10@skydocker-load.me",
+            "first_name": "Load",
+            "last_name": "Moderator10",
+            "password": "loadtest-moderator"
+        },
+        {
+            "email": "loadmod11@skydocker-load.me",
+            "first_name": "Load",
+            "last_name": "Moderator11",
+            "password": "loadtest-moderator"
+        },
+        {
+            "email": "loadmod12@skydocker-load.me",
+            "first_name": "Load",
+            "last_name": "Moderator12",
+            "password": "loadtest-moderator"
+        },
+        {
+            "email": "loadmod13@skydocker-load.me",
+            "first_name": "Load",
+            "last_name": "Moderator13",
+            "password": "loadtest-moderator"
+        },
+        {
+            "email": "loadmod14@skydocker-load.me",
+            "first_name": "Load",
+            "last_name": "Moderator14",
+            "password": "loadtest-moderator"
+        },
+        {
+            "email": "loadmod15@skydocker-load.me",
+            "first_name": "Load",
+            "last_name": "Moderator15",
+            "password": "loadtest-moderator"
+        },
+        {
+            "email": "loadmod16@skydocker-load.me",
+            "first_name": "Load",
+            "last_name": "Moderator16",
+            "password": "loadtest-moderator"
+        },
+        {
+            "email": "loadmod17@skydocker-load.me",
+            "first_name": "Load",
+            "last_name": "Moderator17",
+            "password": "loadtest-moderator"
+        },
+        {
+            "email": "loadmod18@skydocker-load.me",
+            "first_name": "Load",
+            "last_name": "Moderator18",
+            "password": "loadtest-moderator"
+        },
+        {
+            "email": "loadmod19@skydocker-load.me",
+            "first_name": "Load",
+            "last_name": "Moderator19",
+            "password": "loadtest-moderator"
+        },
+        {
+            "email": "loadmod20@skydocker-load.me",
+            "first_name": "Load",
+            "last_name": "Moderator20",
+            "password": "loadtest-moderator"
+        }
+    ]
+}

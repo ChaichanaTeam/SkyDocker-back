@@ -52,11 +52,11 @@ def _decode_refresh(token: Optional[str]) -> Optional[security.TokenPayload]:
     return payload
 
 
-def verify_moderator(moderator: Optional[AfdModerator], password: str) -> bool:
+async def verify_moderator(moderator: Optional[AfdModerator], password: str) -> bool:
     if moderator is None:
-        return security.dummy_verify_password()
+        return await security.dummy_verify_password()
 
-    return security.verify_password(password, moderator.password_hash)
+    return await security.verify_password(password, moderator.password_hash)
 
 
 async def issue_session(subject: str, redis: AsyncRedisSession, response: Response) -> ModeratorAccessToken:
@@ -73,7 +73,7 @@ async def issue_session(subject: str, redis: AsyncRedisSession, response: Respon
 async def login(data: ModeratorLogin, db: AsyncDBSession, redis: AsyncRedisSession, response: Response):
     moderator = await Queries.Moderator.get_by_email(data.email, db)
 
-    if not verify_moderator(moderator, data.password):
+    if not await verify_moderator(moderator, data.password):
         raise APIExceptions.unauthorized("Invalid email or password")
 
     return await issue_session(str(moderator.id), redis, response) # type: ignore

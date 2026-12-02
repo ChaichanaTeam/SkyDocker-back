@@ -4,13 +4,13 @@ from enum import Enum
 from typing import Optional, Union, TypeVar, Self, overload
 from uuid import uuid4
 import jwt
-from passlib.context import CryptContext
 from pydantic import BaseModel, ValidationError, field_validator
 
 from .config import Settings
+from .crypt_context import AsyncCryptContext
 
 
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+pwd_context = AsyncCryptContext(schemes=["bcrypt"], deprecated="auto")
 
 
 class TokenType(str, Enum):
@@ -66,16 +66,16 @@ class IssuedToken(BaseModel):
         )
 
 
-def hash_password(password: str) -> str:
-    return pwd_context.hash(password)
+async def hash_password(password: str) -> str:
+    return await pwd_context.ahash(password)
 
 
-def verify_password(plain_password: str, password_hash: str) -> bool:
-    return pwd_context.verify(plain_password, password_hash)
+async def verify_password(plain_password: str, password_hash: str) -> bool:
+    return await pwd_context.averify(plain_password, password_hash)
 
 
-def dummy_verify_password() -> bool:
-    return pwd_context.dummy_verify()
+async def dummy_verify_password() -> bool:
+    return await pwd_context.adummy_verify()
 
 
 def _create_token(subject: str, expires_delta: timedelta, token_type: TokenType, payload_cls: type[TokenPayload] = TokenPayload, **claims) -> IssuedToken:
