@@ -48,7 +48,8 @@ REGISTER_REQUEST_OTP = {
     "summary": "Request an OTP for registration",
     "description": "Sends an OTP code to start pilot registration.\n\n"
                     "Always returns a verify token, so the response does not reveal "
-                    "whether the email is registered. For a registered email no code is sent",
+                    "whether the email is registered. For a registered email no code is sent.\n\n"
+                    "The code is emailed after the response, in the `Accept-Language` language (English when unsupported)",
     "response_description": "Temporary verify token for OTP confirmation",
     "response_model": BearerToken,
     "responses": {
@@ -89,7 +90,8 @@ FORGOT_PASSWORD = {
     "description": "Sends an OTP code to a pilot's email "
                     "to start the password recovery flow.\n\n"
                     "Always returns a verify token, so the response does not reveal "
-                    "whether the email is registered. For an unknown email no code is sent",
+                    "whether the email is registered. For an unknown email no code is sent.\n\n"
+                    "The code is emailed after the response, in the `Accept-Language` language (English when unsupported)",
     "response_description": "Temporary verify token for OTP confirmation",
     "response_model": BearerToken,
     "responses": {
