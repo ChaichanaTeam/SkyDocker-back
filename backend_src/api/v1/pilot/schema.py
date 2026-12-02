@@ -5,9 +5,9 @@ from datetime import date, datetime
 
 from backend_src.models.enum import (
     DroneCategory, FlyingPrivileges, MissionFlightGoal, MissionStatus, OperationalCategory, UserActivity,
-    VerificationDocumentType
+    VerificationDocumentType, VerificationRequestStatus
 )
-from backend_src.models.model import Checkin, Mission
+from backend_src.models.model import Checkin, Mission, VerificationRequest
 from backend_src.api.shared_schemas import FeatureProperties, StoredPhoneNumber
 from backend_src.dronepark import MAX_TAKE_OFF_MASS_G
 
@@ -199,6 +199,8 @@ class FlightProperties(FeatureProperties):
 
 
 class PilotMissionProperties(FlightProperties):
+    external_id: Optional[str] = Field(description="Number of the mission at PANSA")
+    decision_reason: Optional[str] = Field(description="Why PANSA rejected the mission, null unless rejected")
     category: OperationalCategory
     spotter_first_name: Optional[str]
     spotter_last_name: Optional[str]
@@ -208,6 +210,8 @@ class PilotMissionProperties(FlightProperties):
     def from_mission(cls, mission: Mission) -> PilotMissionProperties:
         return cls(
             **cls.common_fields(mission),
+            external_id=mission.external_id,
+            decision_reason=mission.decision_reason,
             category=mission.category,
             spotter_first_name=mission.spotter_first_name,
             spotter_last_name=mission.spotter_last_name,
@@ -221,3 +225,25 @@ class PilotCheckinProperties(FlightProperties):
     @classmethod
     def from_checkin(cls, checkin: Checkin) -> PilotCheckinProperties:
         return cls(**cls.common_fields(checkin), mission_id=checkin.mission_id)
+
+
+class PilotVerificationRequestRead(BaseModel):
+    id: int
+    status: VerificationRequestStatus
+    document_types: list[VerificationDocumentType] = Field(
+        description="Documents waiting for the moderator, empty once the request is decided and they are deleted"
+    )
+    reason: Optional[str] = Field(description="Why the moderator rejected the request")
+    created_at: datetime
+    verified_at: Optional[datetime] = Field(description="When the moderator approved or rejected the request")
+
+    @classmethod
+    def from_request(cls, request: VerificationRequest) -> PilotVerificationRequestRead:
+        return cls(
+            id=request.id,
+            status=request.status,
+            document_types=[document.document_type for document in request.verification_document],
+            reason=request.reason,
+            created_at=request.created_at,
+            verified_at=request.verified_at,
+        )

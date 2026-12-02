@@ -1,5 +1,5 @@
 from backend_src.api.shared_schemas import GeoFeature, GeoJson
-from .schema import DroneRead, OrganizerDocumentRead, PilotPublicRead, PilotRead, PrivilegeRead
+from .schema import DroneRead, OrganizerDocumentRead, PilotPublicRead, PilotRead, PilotVerificationRequestRead, PrivilegeRead
 
 
 ROUTER = {
@@ -62,6 +62,16 @@ GET_DOCUMENTS = {
                     "Authorization header REQUIRED!",
     "response_description": "Documents of the pilot with download links",
     "response_model": list[OrganizerDocumentRead],
+}
+
+
+GET_VERIFICATION_REQUESTS = {
+    "summary": "List own verification requests",
+    "description": "The pilot's requests, the newest first, with the moderator's decision: `status` "
+                    "(pending, approved, rejected, withdrawn), `reason` of a rejection and `verified_at`.\n\n"
+                    "Authorization header REQUIRED!",
+    "response_description": "Verification requests of the pilot",
+    "response_model": list[PilotVerificationRequestRead],
 }
 
 
@@ -148,6 +158,9 @@ GET_MISSIONS = {
     "summary": "List own missions",
     "description": "GeoJSON collection of the pilot's missions, the latest start first. "
                     "`properties.id` is the `mission_id` of POST /check-in/preview.\n\n"
+                    "Missions come from PANSA: `external_id` is its number of the mission and `status` its decision, "
+                    "pending, accepted or rejected with `decision_reason`. Only an accepted mission can be flown, "
+                    "within `starts_at` and `ends_at`; its check-in then moves it to active and ended.\n\n"
                     "Authorization header REQUIRED!",
     "response_description": "GeoJSON collection of missions",
     "response_model": GeoJson,
