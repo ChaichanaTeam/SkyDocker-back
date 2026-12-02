@@ -23,6 +23,7 @@ from .schema import (
 )
 from backend_src.models import Pilot
 from backend_src.api.shared_schemas import normalize_email
+from backend_src.smtp import Postman
 
 
 async def verify_pilot(pilot: Optional[Pilot], password: str) -> bool:
@@ -86,11 +87,13 @@ async def logout(data: RefreshTokenRequest, redis: AsyncRedisSession):
     return {"message": "Logged out"}
 
 
-async def register_request_otp(data: RegisterRequestOTP, redis: AsyncRedisSession, db: AsyncDBSession):
+async def register_request_otp(data: RegisterRequestOTP, redis: AsyncRedisSession, db: AsyncDBSession, postman: Postman):
     normalized = normalize_email(data.email)
     pilot = await Queries.Pilot.get_by_email(normalized, db)
     if pilot is None:
-        await issue_otp(redis, "verify", normalized)
+        code = await issue_otp(redis, "verify", normalized)
+        # sent after the response, so its timing does not tell whether the email is registered
+        postman.send(postman.letters.registration_code(data.email, code))
 
     verify = security.create_register_verify_token(normalized, data.email)
 
@@ -129,10 +132,12 @@ async def register(data: PilotRegister, db: AsyncDBSession, redis: AsyncRedisSes
     return await issue_token_pair(str(pilot.id), redis)
 
 
-async def forgot_password(data: ForgotPasswordRequest, db: AsyncDBSession, redis: AsyncRedisSession):
+async def forgot_password(data: ForgotPasswordRequest, db: AsyncDBSession, redis: AsyncRedisSession, postman: Postman):
     pilot = await Queries.Pilot.get_by_email(data.email, db)
     if pilot is not None:
-        await issue_otp(redis, "reset", data.email)
+        code = await issue_otp(redis, "reset", data.email)
+        # to the address of the account, the request carries the normalized one
+        postman.send(postman.letters.password_reset_code(pilot.email, code))
 
     verify = security.create_verify_token(data.email)
 

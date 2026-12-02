@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends
 
-from backend_src.api.dependencies import RegisterEmail, VerifyEmail, ResetPilot, VerifySubject, AsyncDBDep, AsyncRedisDep
+from backend_src.api.dependencies import RegisterEmail, VerifyEmail, ResetPilot, VerifySubject, AsyncDBDep, AsyncRedisDep, PostmanDep
 from backend_src.cache import rate_limit
 from . import docs
 from .schema import (
@@ -32,8 +32,8 @@ async def logout(data: RefreshTokenRequest, redis: AsyncRedisDep):
 
 
 @router.post("/register/request-otp", dependencies=[Depends(rate_limit(RateLimits.REGISTER_REQUEST_OTP))], **docs.REGISTER_REQUEST_OTP)
-async def register_request_otp(data: RegisterRequestOTP, redis: AsyncRedisDep, db: AsyncDBDep):
-    return await service.register_request_otp(data, redis, db)
+async def register_request_otp(data: RegisterRequestOTP, redis: AsyncRedisDep, db: AsyncDBDep, postman: PostmanDep):
+    return await service.register_request_otp(data, redis, db, postman)
 
 
 @router.post("/register/verify-otp", dependencies=[Depends(rate_limit(RateLimits.REGISTER_VERIFY_OTP))], **docs.VERIFY_OTP)
@@ -47,8 +47,8 @@ async def register(data: PilotRegister, db: AsyncDBDep, redis: AsyncRedisDep, em
 
 
 @router.post("/forgot-password", dependencies=[Depends(rate_limit(RateLimits.FORGOT_PASSWORD))], **docs.FORGOT_PASSWORD)
-async def forgot_password(data: ForgotPasswordRequest, db: AsyncDBDep, redis: AsyncRedisDep):
-    return await service.forgot_password(data, db, redis)
+async def forgot_password(data: ForgotPasswordRequest, db: AsyncDBDep, redis: AsyncRedisDep, postman: PostmanDep):
+    return await service.forgot_password(data, db, redis, postman)
 
 
 @router.post("/verify-reset-token", dependencies=[Depends(rate_limit(RateLimits.VERIFY_RESET_TOKEN))], **docs.VERIFY_RESET_TOKEN)

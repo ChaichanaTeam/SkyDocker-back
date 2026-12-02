@@ -1,0 +1,11 @@
+{% trans %}Hello {{ first_name }},{% endtrans %}
+
+
+{% trans %}We received your verification request. A moderator will review your details and documents.{% endtrans %}
+
+
+{% trans %}We will email you as soon as a decision is made. You can follow the status of your request in the SkyDocker app.{% endtrans %}
+
+
+{% trans %}If you did not submit this request, contact us.{% endtrans %}
+

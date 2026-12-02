@@ -1,0 +1,17 @@
+{% trans %}Hello {{ first_name }},{% endtrans %}
+
+
+{% trans %}Good news: a moderator approved your verification request.{% endtrans %}
+
+{% if privileges %}
+
+{% trans %}Your flying privileges:{% endtrans %}
+
+{% for name, expires in privileges %}
+- {{ name }}: {% trans expires=expires %}valid until {{ expires }}{% endtrans %}
+
+{% endfor %}
+{% endif %}
+
+{% trans %}You can now plan your flights in the SkyDocker app.{% endtrans %}
+

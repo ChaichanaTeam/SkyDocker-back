@@ -1,6 +1,6 @@
 import secrets
 from typing import Annotated, AsyncGenerator, Optional
-from fastapi import Depends, Query
+from fastapi import BackgroundTasks, Depends, Header, Query
 from fastapi.security import APIKeyHeader, HTTPAuthorizationCredentials, HTTPBearer
 from pydantic_extra_types.country import CountryAlpha2
 from redis_fastapi import AsyncRedisDep
@@ -12,6 +12,7 @@ from backend_src.db import Queries, AsyncDBSession, AsyncSessionMaker
 from backend_src.core.config import Settings
 from backend_src.core.security import EmailTokenPayload, TokenType, decode_token
 from backend_src.models import Pilot, Country, AfdModerator
+from backend_src.smtp import Postman, resolve_locale
 from backend_src.storage import Storage, get_storage
 from backend_src.api.exceptions import APIExceptions
 
@@ -35,6 +36,15 @@ async def get_db() -> AsyncGenerator[AsyncDBSession, None]:
 AsyncDBDep = Annotated[AsyncDBSession, Depends(get_db)]
 
 StorageDep = Annotated[Storage, Depends(get_storage)]
+
+
+async def get_postman(
+    background: BackgroundTasks,
+    accept_language: Annotated[Optional[str], Header(description="Language of the emails, English when unsupported")] = None,
+) -> Postman:
+    return Postman(background, resolve_locale(accept_language))
+
+PostmanDep = Annotated[Postman, Depends(get_postman)]
 
 BoundingBoxQuery = Annotated[BoundingBox, Query(...)]
 

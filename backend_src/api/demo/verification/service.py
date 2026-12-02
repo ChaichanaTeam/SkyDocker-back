@@ -11,6 +11,7 @@ from backend_src.api.v1.verification.schema import (
 from backend_src.cache import AsyncRedisSession
 from backend_src.db import AsyncDBSession, Queries
 from backend_src.models import Pilot, VerificationRequest
+from backend_src.smtp import Postman
 from backend_src.storage import Storage, VERIFICATION_BUCKET
 from backend_src.api.demo.checkin.constants import (
     DEMO_PILOT_EMAIL,
@@ -53,10 +54,11 @@ async def preview_request(data: VerificationPreviewRequest, email: Optional[str]
 
 
 async def create_request(
-    request: Request, token: str, email: Optional[str], db: AsyncDBSession, redis: AsyncRedisSession, storage: Storage
+    request: Request, token: str, email: Optional[str], db: AsyncDBSession, redis: AsyncRedisSession, storage: Storage,
+    postman: Postman,
 ) -> VerificationRequestRead:
     pilot = await _resolve_pilot(db, email)
-    return await live.create_request(request, token, pilot, db, redis, storage)
+    return await live.create_request(request, token, pilot, db, redis, storage, postman)
 
 
 async def _delete(request: VerificationRequest, db: AsyncDBSession) -> list[str]:

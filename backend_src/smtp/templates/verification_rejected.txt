@@ -1,0 +1,12 @@
+{% trans %}Hello {{ first_name }},{% endtrans %}
+
+
+{% trans %}Unfortunately, a moderator rejected your verification request.{% endtrans %}
+
+
+{% trans %}Reason:{% endtrans %}
+
+{{ reason }}
+
+{% trans %}Your documents were deleted. You can fix the issues and send a new request in the SkyDocker app.{% endtrans %}
+

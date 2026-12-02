@@ -1,4 +1,5 @@
-from random import choices, shuffle, randint
+import hmac
+from secrets import randbelow, SystemRandom
 from string import ascii_uppercase, digits
 
 from backend_src.core.config import Settings
@@ -7,24 +8,27 @@ from .keys import otp_key
 from .tokens import hash_token
 from .constants import OTP_TTL_SECONDS
 
+_rng = SystemRandom()
 
 def _generate_otp_code() -> str:
     if Settings.DEBUG:
         return Settings.OTP_CODE # type: ignore
 
-    k_num = randint(1, 3)
+    k_num = randbelow(3) + 1
     k_letters = 6 - k_num
-    nums = choices(digits, k=k_num)
-    letters = choices(ascii_uppercase, k=k_letters)
+    nums = [_rng.choice(digits) for _ in range(k_num)]
+    letters = [_rng.choice(ascii_uppercase) for _ in range(k_letters)]
 
     code = letters + nums
-    shuffle(code)
+    _rng.shuffle(code)
     return ''.join(code)
 
 
-async def issue_otp(redis: AsyncRedisSession, purpose: str, subject: str) -> None:
+async def issue_otp(redis: AsyncRedisSession, purpose: str, subject: str) -> str:
     code = _generate_otp_code()
     await redis.set(otp_key(purpose, subject), hash_token(code), ex=OTP_TTL_SECONDS)
+
+    return code
 
 
 async def check_otp(redis: AsyncRedisSession, purpose: str, subject: str, code: str) -> bool:
@@ -35,4 +39,5 @@ async def check_otp(redis: AsyncRedisSession, purpose: str, subject: str, code: 
     if isinstance(stored_hash, bytes):
         stored_hash = stored_hash.decode()
 
-    return stored_hash == hash_token(code)
+    res = hmac.compare_digest(stored_hash, hash_token(code))
+    return res

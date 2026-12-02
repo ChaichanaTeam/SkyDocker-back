@@ -1,0 +1,11 @@
+{% trans %}Welcome to SkyDocker!{% endtrans %}
+
+
+{% trans %}Your verification code is {{ code }}{% endtrans %}
+
+
+{% trans count=minutes %}It expires in {{ count }} minute.{% pluralize %}It expires in {{ count }} minutes.{% endtrans %}
+
+
+{% trans %}If you did not sign up for SkyDocker, ignore this email.{% endtrans %}
+

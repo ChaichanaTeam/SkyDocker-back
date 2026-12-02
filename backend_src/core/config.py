@@ -63,3 +63,9 @@ class Settings:
     STORAGE_APP_SECRET              = os.getenv("STORAGE_APP_SECRET")
 
     CORS_ORIGINS                    = _cors_origins()
+
+    SMTP_HOST                       = os.getenv("SMTP_HOST")
+    SMTP_PORT                       = int(os.getenv("SMTP_PORT") or "587")
+    SMTP_USER                       = os.getenv("SMTP_USER")
+    SMTP_PASS                       = os.getenv("SMTP_PASS")
+    SMTP_FROM                       = os.getenv("SMTP_FROM")

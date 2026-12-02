@@ -35,6 +35,8 @@ backend = [
     "httpx>=0.28.1",
     "aioboto3>=15.5.0",
     "apscheduler>=3.11,<4",
+    "aiosmtplib>=4.0",
+    "jinja2>=3.1",
 ]
 
 test = [
@@ -74,4 +76,6 @@ all = [
     "aioboto3>=15.5.0",
     "apscheduler>=3.11,<4",
     "fakeredis[lua]>=2.32",
+    "aiosmtplib>=4.0",
+    "jinja2>=3.1",
 ]
