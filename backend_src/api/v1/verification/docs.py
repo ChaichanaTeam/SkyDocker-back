@@ -68,7 +68,8 @@ CREATE_REQUEST = {
                     "The token goes in `X-Verification-Token`, is valid for 15 minutes and works once. "
                     "A failed upload does not use it up.\n\n"
                     "Documents are two repeated multipart fields paired by position: `document_types` and `files`.\n\n"
-                    "File type is detected by content, not by name.",
+                    "File type is detected by content, not by name.\n\n"
+                    "The pilot gets an email that the request is received, in the `Accept-Language` language.",
     "response_description": "Created request with its documents",
     "response_model": VerificationRequestRead,
     "status_code": 201,
@@ -140,7 +141,8 @@ APPROVE_REQUEST = {
                     "The originals are deleted either way.\n\n"
                     "The decision takes the review lock like opening the request, so it does not need the request opened first. "
                     "It fails while another moderator reviews the request, and a wrong date keeps the lock for a fixed retry. "
-                    "The moderator is stored as the one who verified the request and the lock is released.\n\n" + MODERATOR_AUTH,
+                    "The moderator is stored as the one who verified the request and the lock is released.\n\n"
+                    "The pilot gets an email with the granted privileges and their dates.\n\n" + MODERATOR_AUTH,
     "response_description": "Approved request and the pilot's privileges",
     "response_model": VerificationApprovalResult,
     "responses": {
@@ -158,7 +160,8 @@ REJECT_REQUEST = {
     "summary": "Reject a request",
     "description": "Stores `reason`, shown to the pilot, and deletes the documents. The pilot can submit a new request.\n\n"
                     "Like the approval it takes the review lock itself, fails while another moderator reviews the request, "
-                    "stores the moderator and releases the lock.\n\n" + MODERATOR_AUTH,
+                    "stores the moderator and releases the lock.\n\n"
+                    "The pilot gets an email with the reason.\n\n" + MODERATOR_AUTH,
     "response_description": "Rejected request",
     "response_model": VerificationRequestRead,
     "responses": {

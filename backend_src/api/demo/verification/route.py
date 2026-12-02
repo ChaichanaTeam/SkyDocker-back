@@ -3,7 +3,7 @@ from typing import Optional
 from fastapi import APIRouter, Query, Request
 from redis_fastapi import AsyncRedisDep
 
-from backend_src.api.dependencies import AsyncDBDep, StorageDep
+from backend_src.api.dependencies import AsyncDBDep, PostmanDep, StorageDep
 from backend_src.api.shared_schemas import NormalizedEmailStr
 from backend_src.api.v1.verification.schema import VerificationPreviewRequest, VerificationToken
 from . import docs
@@ -24,10 +24,10 @@ async def preview_request(data: VerificationPreviewRequest, db: AsyncDBDep, emai
 @router.post("/", **docs.CREATE_REQUEST)
 async def create_request(
     request: Request, token: VerificationToken,
-    db: AsyncDBDep, redis: AsyncRedisDep, storage: StorageDep,
+    db: AsyncDBDep, redis: AsyncRedisDep, storage: StorageDep, postman: PostmanDep,
     email: Optional[NormalizedEmailStr] = _PILOT_EMAIL,
 ):
-    return await service.create_request(request, token, email, db, redis, storage)
+    return await service.create_request(request, token, email, db, redis, storage, postman)
 
 
 @router.delete("/{request_id}", **docs.DELETE_REQUEST)

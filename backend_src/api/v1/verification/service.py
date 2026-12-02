@@ -18,6 +18,7 @@ from backend_src.models import (
     AfdModerator, FlyingPrivileges, Pilot, PilotToFlyingPrivileges, VerificationDocument, VerificationRequest,
     VerificationDocumentType, VerificationRequestStatus
 )
+from backend_src.smtp import DEFAULT_LOCALE, EmailFactory, Postman
 from backend_src.storage import (
     Document, DocumentTooLarge, Storage, UnsupportedDocument,
     MAX_DOCUMENTS, MAX_DOCUMENT_SIZE, MULTIPART_OVERHEAD, ORGANIZER_BUCKET, VERIFICATION_BUCKET,
@@ -32,6 +33,12 @@ from .schema import (
 
 _REVIEW_LOCK_KIND = "verification"
 _PRIVILEGE_PREFIX = "privilege_"
+
+
+def _pilot_letters() -> EmailFactory:
+    # Accept-Language of a decision request is the moderator's, the pilot gets the default
+    # language until the pilot has a stored locale
+    return EmailFactory(DEFAULT_LOCALE)
 
 
 def verification_error(field: str, msg: str, type: str, input: Any) -> EntityError:
@@ -173,10 +180,12 @@ async def keep_documents_in_organizer(request: VerificationRequest, storage: Sto
 
 
 async def create_request(
-    http_request: Request, token: str, pilot: Pilot, db: AsyncDBSession, redis: AsyncRedisSession, storage: Storage
+    http_request: Request, token: str, pilot: Pilot, db: AsyncDBSession, redis: AsyncRedisSession, storage: Storage,
+    postman: Postman,
 ) -> VerificationRequestRead:
     # Cheapest checks first: the body is not touched until the token and the pending check pass
     pilot_id = pilot.id
+    pilot_email = pilot.email
     payload = await _load_token(token, pilot_id, redis)
     plan = payload.plan
     await _ensure_no_pending(pilot_id, db)
@@ -221,6 +230,8 @@ async def create_request(
         if isinstance(e, IntegrityError):
             raise APIExceptions.conflict("Pilot already has a pending verification request")
         raise
+
+    postman.send(postman.letters.verification_received(pilot_email, plan.first_name))
 
     return VerificationRequestRead.model_validate(await get_request(request_id, db))
 
@@ -337,7 +348,7 @@ def _check_expiry(privileges: set[FlyingPrivileges], expiry: dict[FlyingPrivileg
 
 async def approve_request(
     request_id: int, expiry: dict[FlyingPrivileges, date], moderator: AfdModerator,
-    db: AsyncDBSession, redis: AsyncRedisSession, storage: Storage,
+    db: AsyncDBSession, redis: AsyncRedisSession, storage: Storage, postman: Postman,
 ) -> VerificationApprovalResult:
     moderator_id = moderator.id
     request = await _decided_by(request_id, moderator_id, db, redis)
@@ -376,6 +387,9 @@ async def approve_request(
         pilot.first_name = pilot.first_name or request.first_name # type: ignore
         pilot.last_name = pilot.last_name or request.last_name # type: ignore
 
+        # built before the commit expires the loaded rows, sent only once it succeeds
+        letter = _pilot_letters().verification_approved(pilot.email, request.first_name, expiry) # type: ignore
+
         keys = detach_documents(request)
         request.status = VerificationRequestStatus.APPROVED
         request.verified_by = moderator_id
@@ -388,6 +402,7 @@ async def approve_request(
 
     await storage.delete_objects(VERIFICATION_BUCKET, keys)
     await release_review_lock(redis, _REVIEW_LOCK_KIND, request_id, moderator_id)
+    postman.send(letter)
 
     return VerificationApprovalResult(
         request=VerificationRequestRead.model_validate(await get_request(request_id, db)),
@@ -400,9 +415,14 @@ async def approve_request(
 
 async def reject_request(
     request_id: int, reason: str, moderator: AfdModerator, db: AsyncDBSession, redis: AsyncRedisSession, storage: Storage,
+    postman: Postman,
 ) -> VerificationRequestRead:
     moderator_id = moderator.id
     request = await _decided_by(request_id, moderator_id, db, redis)
+
+    pilot = await Queries.Pilot.get_by_id(request.pilot_id, db)
+    # built before the commit expires the loaded rows, sent only once it succeeds
+    letter = _pilot_letters().verification_rejected(pilot.email, request.first_name, reason) # type: ignore
 
     keys = detach_documents(request)
     request.status = VerificationRequestStatus.REJECTED
@@ -413,5 +433,6 @@ async def reject_request(
 
     await storage.delete_objects(VERIFICATION_BUCKET, keys)
     await release_review_lock(redis, _REVIEW_LOCK_KIND, request_id, moderator_id)
+    postman.send(letter)
 
     return VerificationRequestRead.model_validate(await get_request(request_id, db))

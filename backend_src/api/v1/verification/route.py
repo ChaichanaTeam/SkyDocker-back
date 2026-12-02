@@ -3,7 +3,7 @@ from typing import Annotated, Optional
 from fastapi import APIRouter, Depends, Query, Request
 from redis_fastapi import AsyncRedisDep
 
-from backend_src.api.dependencies import AsyncDBDep, CurrentModerator, CurrentPilot, StorageDep
+from backend_src.api.dependencies import AsyncDBDep, CurrentModerator, CurrentPilot, PostmanDep, StorageDep
 from backend_src.cache import rate_limit
 from . import docs
 from . import service
@@ -24,9 +24,9 @@ async def preview_request(data: VerificationPreviewRequest, pilot: CurrentPilot,
 @router.post("/", dependencies=[Depends(rate_limit(RateLimits.CREATE_REQUEST))], **docs.CREATE_REQUEST)
 async def create_request(
     request: Request, token: VerificationToken,
-    pilot: CurrentPilot, db: AsyncDBDep, redis: AsyncRedisDep, storage: StorageDep
+    pilot: CurrentPilot, db: AsyncDBDep, redis: AsyncRedisDep, storage: StorageDep, postman: PostmanDep,
 ):
-    return await service.create_request(request, token, pilot, db, redis, storage)
+    return await service.create_request(request, token, pilot, db, redis, storage, postman)
 
 
 @router.post("/{request_id}/withdraw", dependencies=[Depends(rate_limit(RateLimits.WITHDRAW_REQUEST))], **docs.WITHDRAW_REQUEST)
@@ -54,17 +54,17 @@ async def open_for_review(request_id: int, moderator: CurrentModerator, db: Asyn
 @router.post("/{request_id}/approve", **docs.APPROVE_REQUEST)
 async def approve_request(
     request_id: int, data: VerificationApproval,
-    moderator: CurrentModerator, db: AsyncDBDep, redis: AsyncRedisDep, storage: StorageDep,
+    moderator: CurrentModerator, db: AsyncDBDep, redis: AsyncRedisDep, storage: StorageDep, postman: PostmanDep,
 ):
-    return await service.approve_request(request_id, data.privilege_expiry, moderator, db, redis, storage)
+    return await service.approve_request(request_id, data.privilege_expiry, moderator, db, redis, storage, postman)
 
 
 @router.post("/{request_id}/reject", **docs.REJECT_REQUEST)
 async def reject_request(
     request_id: int, data: VerificationRejection,
-    moderator: CurrentModerator, db: AsyncDBDep, redis: AsyncRedisDep, storage: StorageDep,
+    moderator: CurrentModerator, db: AsyncDBDep, redis: AsyncRedisDep, storage: StorageDep, postman: PostmanDep,
 ):
-    return await service.reject_request(request_id, data.reason, moderator, db, redis, storage)
+    return await service.reject_request(request_id, data.reason, moderator, db, redis, storage, postman)
 
 
 @router.delete("/{request_id}/review", **docs.RELEASE_REVIEW)
