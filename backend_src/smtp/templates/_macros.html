@@ -1,0 +1,7 @@
+{% macro code_tag(value) -%}
+<span style="display:inline-block;padding:2px 8px;border-radius:4px;background-color:#eef2f8;font-family:Consolas,Menlo,'Courier New',monospace;font-size:18px;line-height:24px;font-weight:bold;letter-spacing:1px;color:#0b3d91;">{{ value }}</span>
+{%- endmacro %}
+
+{% macro paragraph_style() %}margin:0 0 16px;{% endmacro %}
+
+{% macro muted_style() %}margin:0;color:#52606d;{% endmacro %}

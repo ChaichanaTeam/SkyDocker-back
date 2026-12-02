@@ -1,0 +1,19 @@
+{% extends "layout.html" %}
+{% from "_macros.html" import paragraph_style %}
+
+{% block content %}
+<p style="{{ paragraph_style() }}">{% trans %}Hello {{ first_name }},{% endtrans %}</p>
+<p style="{{ paragraph_style() }}">{% trans %}Good news: a moderator approved your verification request.{% endtrans %}</p>
+{% if privileges %}
+<p style="margin:0 0 8px;">{% trans %}Your flying privileges:{% endtrans %}</p>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 16px;border-collapse:collapse;">
+  {% for name, expires in privileges %}
+  <tr>
+    <td style="padding:6px 16px 6px 0;font-weight:bold;">{{ name }}</td>
+    <td style="padding:6px 0;color:#52606d;">{% trans expires=expires %}valid until {{ expires }}{% endtrans %}</td>
+  </tr>
+  {% endfor %}
+</table>
+{% endif %}
+<p style="margin:0;">{% trans %}You can now plan your flights in the SkyDocker app.{% endtrans %}</p>
+{% endblock %}

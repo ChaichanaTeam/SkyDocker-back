@@ -1,0 +1,9 @@
+{% extends "layout.html" %}
+{% from "_macros.html" import paragraph_style, muted_style %}
+
+{% block content %}
+<p style="{{ paragraph_style() }}">{% trans %}Hello {{ first_name }},{% endtrans %}</p>
+<p style="{{ paragraph_style() }}">{% trans %}We received your verification request. A moderator will review your details and documents.{% endtrans %}</p>
+<p style="{{ paragraph_style() }}">{% trans %}We will email you as soon as a decision is made. You can follow the status of your request in the SkyDocker app.{% endtrans %}</p>
+<p style="{{ muted_style() }}">{% trans %}If you did not submit this request, contact us.{% endtrans %}</p>
+{% endblock %}
