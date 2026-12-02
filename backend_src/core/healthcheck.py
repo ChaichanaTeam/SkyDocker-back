@@ -5,6 +5,7 @@ from redis import asyncio
 from sqlalchemy import text
 
 from backend_src.db.session import AsyncSessionMaker
+from backend_src.smtp import SMTP_SETTINGS, get_mailer
 from backend_src.storage import VERIFICATION_BUCKET, get_storage
 from .config import Settings
 
@@ -45,6 +46,11 @@ class BackendHealthMixin():
             logger.warning("Server cannot function without storage")
             return False
 
+        if not await self._verify_smtp_connection():
+            BackendHealthMixin.status = HealthStatus.CRITICAL
+            logger.warning("Server cannot function without SMTP")
+            return False
+
         return True
 
 
@@ -59,6 +65,9 @@ class BackendHealthMixin():
         )
 
         for attribute in attributes:
+            if Settings.DEBUG and attribute in SMTP_SETTINGS:
+                continue
+
             if getattr(Settings, attribute) is None:
                 count += 1
                 logger.warning(f"Attribute {attribute} is not set. Check environment definitions")
@@ -106,3 +115,20 @@ class BackendHealthMixin():
             return False
 
         return True
+
+    async def _verify_smtp_connection(self) -> bool:
+        if Settings.DEBUG:
+            logger.warning("Debug mode: SMTP is disabled, emails are not sent")
+            return True
+
+        alive = False
+
+        try:
+            async for mailer in get_mailer():
+                alive = await mailer.noop()
+        except Exception as e:
+            logger.error(f"Cannot connect to SMTP")
+            logger.debug(f"{e}")
+            return False
+
+        return alive
