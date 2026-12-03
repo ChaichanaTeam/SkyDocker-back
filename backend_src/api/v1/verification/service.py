@@ -156,9 +156,10 @@ async def get_request(request_id: int, db: AsyncDBSession) -> VerificationReques
 
 
 def detach_documents(request: VerificationRequest) -> list[str]:
-    # Rows go first: a failed storage delete leaves only files, the bucket TTL removes them
-    keys = [document.document_path for document in request.verification_document]
-    request.verification_document.clear()
+    keys = []
+    for document in request.verification_document:
+        keys.append(document.document_path)
+        document.document_path = None
 
     return keys
 
@@ -269,7 +270,7 @@ async def open_for_review(
     request = await get_request(request_id, db)
     result = VerificationReviewRead.model_validate(request)
 
-    # Only a pending request is reviewed, the documents of the others are deleted already
+    # Only a pending request is reviewed, the file instance of the others are deleted already
     if request.status == VerificationRequestStatus.PENDING:
         lock = await acquire_review_lock(redis, _REVIEW_LOCK_KIND, request_id, moderator.id, REVIEW_LOCK_TTL_SECONDS)
         if not lock.taken:
@@ -278,7 +279,10 @@ async def open_for_review(
 
     paths = {document.id: document.document_path for document in request.verification_document}
     for document in result.documents:
-        document.url = await storage.presigned_get(VERIFICATION_BUCKET, paths[document.id])
+        if not (path := paths[document.id]):
+            continue
+
+        document.url = await storage.presigned_get(VERIFICATION_BUCKET, path)
 
     return result
 

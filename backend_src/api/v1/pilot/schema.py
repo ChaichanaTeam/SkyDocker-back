@@ -231,7 +231,7 @@ class PilotVerificationRequestRead(BaseModel):
     id: int
     status: VerificationRequestStatus
     document_types: list[VerificationDocumentType] = Field(
-        description="Documents waiting for the moderator, empty once the request is decided and they are deleted"
+        description="Documents what chosen to review for moderator"
     )
     reason: Optional[str] = Field(description="Why the moderator rejected the request")
     created_at: datetime
