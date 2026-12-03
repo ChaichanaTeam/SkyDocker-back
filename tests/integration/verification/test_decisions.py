@@ -85,7 +85,10 @@ def test_reject_with_reason(client: Client, moderator: str, pending_request: dic
     body = r.json()
     assert body["status"] == "rejected", f"The request must be rejected: {r.text}"
     assert body["reason"] == "The scan is unreadable", f"The reason must be stored without edge spaces: {r.text}"
-    assert body["documents"] == [], f"The documents of a rejected request must be deleted: {r.text}"
+    assert [document["document_type"] for document in body["documents"]] == ["operator_number"], \
+        f"A rejected request must keep the types of its documents: {r.text}"
+    assert all(document["url"] is None for document in body["documents"]), \
+        f"The documents of a rejected request must be deleted: {r.text}"
     assert _queued(client, moderator, get_endpoint_link, request_id, "rejected")["verified_by"] is not None, \
         "The moderator who rejected must be stored"
 
@@ -140,3 +143,21 @@ def test_pilot_sees_decision(
     assert rejected["status"] == "rejected", f"The pilot must see the rejection: {rejected}"
     assert rejected["reason"] == "The pilot number is not readable", f"The pilot must see why: {rejected}"
     assert rejected["verified_at"] is not None, f"The pilot must see when it was decided: {rejected}"
+    assert rejected["document_types"] == ["operator_number"], \
+        f"The pilot must see what was sent after the decision, the files are deleted but the types stay: {rejected}"
+
+
+def test_review_decided_request(client: Client, moderator: str, pending_request: dict, get_endpoint_link: EndpointCreator):
+    request_id = pending_request["id"]
+    r = reject_request(client, moderator, get_endpoint_link, request_id)
+    assert r.status_code == 200, f"The request was not rejected: {r.text}"
+
+    r = review_request(client, moderator, get_endpoint_link, request_id)
+    assert r.status_code == 200, f"A decided request must open for reading: {r.text}"
+
+    review = r.json()
+    assert [document["document_type"] for document in review["documents"]] == ["operator_number"], \
+        f"A decided request must show the types of its documents: {r.text}"
+    assert all(document["url"] is None for document in review["documents"]), \
+        f"The files of a decided request are deleted, there is nothing to link: {r.text}"
+    assert review["review_expires_in"] is None, f"A decided request must not be locked: {r.text}"
