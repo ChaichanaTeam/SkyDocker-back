@@ -194,6 +194,12 @@ def test_upload_larger_than_declared(client: Client, pilot: UserInfo, get_endpoi
     assert r.status_code == 413, f"Body over the declared limit must be rejected: {r.text}"
 
 
+def _assert_files_detached(documents: list[dict], types: list[str]) -> None:
+    """A closed request keeps the types of its documents, the files themselves are deleted."""
+    assert sorted(document["document_type"] for document in documents) == types, f"Document types must stay: {documents}"
+    assert all(document["url"] is None for document in documents), f"Closed request must give no links: {documents}"
+
+
 def test_one_pending_request_until_withdrawn(client: Client, pilot: UserInfo, get_endpoint_link: EndpointCreator):
     r = submit_request(client, pilot, get_endpoint_link, {"operator_number": pdf()}, request_fields())
     assert r.status_code == 201, f"Request was not created: {r.text}"
@@ -202,7 +208,7 @@ def test_one_pending_request_until_withdrawn(client: Client, pilot: UserInfo, ge
     r = withdraw_request(client, pilot, get_endpoint_link, request_id)
     assert r.status_code == 200, f"Withdraw failed: {r.text}"
     assert r.json()["status"] == "withdrawn"
-    assert r.json()["documents"] == [], "Withdrawn request must lose its documents"
+    _assert_files_detached(r.json()["documents"], ["operator_number"])
 
     r = withdraw_request(client, pilot, get_endpoint_link, request_id)
     assert r.status_code == 409, f"Withdrawn request cannot be withdrawn again: {r.text}"
@@ -240,7 +246,7 @@ def test_approve_keeps_documents_when_asked(client: Client, moderator: str, pilo
 
     body = r.json()
     assert body["request"]["status"] == "approved"
-    assert body["request"]["documents"] == [], "Originals must leave the verification bucket"
+    _assert_files_detached(body["request"]["documents"], ["operator_number", "privilege_a1"])
     kept = body["kept_documents"]
     assert len(kept) == 2, f"Both documents must be kept: {kept}"
     assert all(key.startswith(f"pilots/{pilot_id}/") for key in kept), f"Wrong folder: {kept}"
@@ -254,7 +260,7 @@ def test_approve_deletes_documents_without_consent(client: Client, moderator: st
     r = approve_request(client, moderator, get_endpoint_link, r.json()["id"])
     assert r.status_code == 200, f"Approve failed: {r.text}"
     assert r.json()["kept_documents"] == [], "Pilot did not agree to keep documents"
-    assert r.json()["request"]["documents"] == []
+    _assert_files_detached(r.json()["request"]["documents"], ["operator_number"])
 
 
 def test_reject_never_keeps_documents(client: Client, moderator: str, pilot: UserInfo, get_endpoint_link: EndpointCreator):
@@ -264,7 +270,7 @@ def test_reject_never_keeps_documents(client: Client, moderator: str, pilot: Use
     r = reject_request(client, moderator, get_endpoint_link, r.json()["id"])
     assert r.status_code == 200, f"Reject failed: {r.text}"
     assert r.json()["status"] == "rejected"
-    assert r.json()["documents"] == []
+    _assert_files_detached(r.json()["documents"], ["operator_number"])
 
 
 def test_approve_fills_profile_and_replaces_phone(client: Client, moderator: str, pilot: UserInfo, get_endpoint_link: EndpointCreator):

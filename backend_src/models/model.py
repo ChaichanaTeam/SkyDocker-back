@@ -313,7 +313,7 @@ class VerificationDocument(Base):
     id: Mapped[int]                                                         = mapped_column(BIGINT, primary_key=True)
     request_id: Mapped[int]                                                 = mapped_column(BIGINT, ForeignKey("verification_request.id"), nullable=False)
 
-    document_path: Mapped[str]                                              = mapped_column(VARCHAR(255), nullable=False)
+    document_path: Mapped[Optional[str]]                                    = mapped_column(VARCHAR(255), nullable=True)
     document_type: Mapped[VerificationDocumentType]                         = mapped_column(
         EnumWithUnknown(
             VerificationDocumentType,
