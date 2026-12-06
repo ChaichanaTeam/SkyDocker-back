@@ -8,13 +8,14 @@ const OK_OR_409 = http.expectedStatuses({ min: 200, max: 299 }, 409);
 
 export const expect = { ok: OK, okOr404: OK_OR_404, okOr409: OK_OR_409 };
 
-function params(name, { token, headers, group, expected, query } = {}) {
+// `tags` adds custom tags (e.g. map zoom) to the request metrics
+function params(name, { token, headers, group, expected, tags } = {}) {
     const all = { 'Content-Type': 'application/json', ...(headers || {}) };
     if (token) all.Authorization = `Bearer ${token}`;
 
     return {
         headers: all,
-        tags: { name, group: group || name.split(' ')[1].split('/')[0] },
+        tags: { ...(tags || {}), name, group: group || name.split(' ')[1].split('/')[0] },
         responseCallback: expected || OK,
     };
 }

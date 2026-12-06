@@ -1,5 +1,6 @@
 import { check, sleep } from 'k6';
 import encoding from 'k6/encoding';
+import http from 'k6/http';
 import {
     CHECKIN_JITTER_DEG, CHECKIN_MINUTES, CHECKIN_POINT, COHORT_REGISTER_ONLY_SLOTS, COHORT_SUBMIT_AND_LEAVE_SLOTS,
     MAP_CHANCE, OTP_CODE, PASSWORD, REGISTER_ONLY, TIME_SCALE, scaled,
@@ -13,6 +14,7 @@ const PDF = encoding.b64decode(encoding.b64encode('%PDF-1.4 load test document')
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x20, 0x6c, 0x6f, 0x61, 0x64]).buffer;
 
 const ACCESS_REFRESH_AFTER_MS = 12 * 60 * 1000; // access token lives 15 min
+const http401Ok = http.expectedStatuses({ min: 200, max: 299 }, 401);
 const MAX_SUBMISSIONS = 5;
 
 export const COHORT = { REGISTER_ONLY: 'register_only', SUBMIT_AND_LEAVE: 'submit_and_leave', FLY: 'fly' };
@@ -50,13 +52,15 @@ function fail(step, res) {
     return false;
 }
 
-class Pilot {
-    constructor(index, runId) {
+export class Pilot {
+    // `prefix` keeps the accounts of different tests apart: lt_ for the full test, flt_ for the flights test
+    constructor(index, runId, prefix = 'lt') {
         this.index = index;
         this.runId = runId;
-        this.email = `lt_${runId}_${index}@skydocker-load.me`;
+        this.prefix = prefix;
+        this.email = `${prefix}_${runId}_${index}@skydocker-load.me`;
         this.phone = `+4850${digits(7)}`;
-        this.pilotNumber = `POL-LT-${runId}-${index}`.toUpperCase();
+        this.pilotNumber = `POL-${prefix}-${runId}-${index}`.toUpperCase();
         this.token = null;
         this.refreshToken = null;
         this.issuedAt = 0;
@@ -81,6 +85,32 @@ class Pilot {
             if (login.status === 200) this.setTokens(login.json());
         }
         return this.token;
+    }
+
+    /** true when the account exists and the password fits; 401 is an expected answer here. */
+    login() {
+        const r = post('POST auth/login', 'auth/login', { email: this.email, password: PASSWORD }, {
+            expected: http401Ok,
+        });
+        if (r.status !== 200 || !json(r, 'access_token')) return false;
+
+        this.setTokens(r.json());
+        return true;
+    }
+
+    hasPrivilege(privilege) {
+        const r = get('GET pilots/me/privileges', 'pilots/me/privileges', { token: this.fresh() });
+        return r.status === 200 && (r.json() || []).some((p) => p.flying_privilege === privilege);
+    }
+
+    /** The first own drone, its id is kept for the check-in. */
+    findDrone() {
+        const r = get('GET pilots/me/drones', 'pilots/me/drones', { token: this.fresh() });
+        const drones = r.status === 200 ? r.json() || [] : [];
+        if (drones.length === 0) return false;
+
+        this.droneId = drones[0].id;
+        return true;
     }
 
     register() {
@@ -189,18 +219,19 @@ class Pilot {
         return fail('verification-attempts', null);
     }
 
-    addDrone() {
+    /** `lightest`: the lightest catalog model, it flies lowest-limit zones (CTR, ATZ) in cities. */
+    addDrone({ lightest = false } = {}) {
         const r = get('GET drone-models/', 'drone-models/', { token: this.fresh() });
         if (!check(r, { 'catalog loaded': (res) => res.status === 200 && (res.json() || []).length > 0 })) return fail('catalog', r);
 
         // a light model fits the A1 subcategory without zone mass limits
         const models = r.json().filter((model) => model.mtom < 900).sort((a, b) => a.mtom - b.mtom);
         if (models.length === 0) return fail('catalog-light-model', r);
-        const model = models[Math.floor(Math.random() * Math.min(models.length, 5))];
+        const model = lightest ? models[0] : models[Math.floor(Math.random() * Math.min(models.length, 5))];
 
         const created = post('POST pilots/me/drones', 'pilots/me/drones', {
             model_id: model.id,
-            serial_number: `LT-${this.runId}-${this.index}-${digits(4)}`.toUpperCase(),
+            serial_number: `${this.prefix}-${this.runId}-${this.index}-${digits(4)}`.toUpperCase(),
             category: model.mtom < 250 ? 'c0' : 'c1',
         }, { token: this.fresh() });
         if (!check(created, { 'drone added': (res) => res.status === 201 && !!json(res, 'id') })) return fail('add-drone', created);
@@ -210,7 +241,8 @@ class Pilot {
         return true;
     }
 
-    preview(point) {
+    /** `plan` overrides height, range and duration of the default A1 flight. */
+    preview(point, plan = {}, expected = expect.ok) {
         return post('POST check-in/preview', 'check-in/preview', {
             country_tag: 'PL',
             home_point: point,
@@ -219,7 +251,8 @@ class Pilot {
             height: 50,
             range: 200,
             duration: CHECKIN_MINUTES,
-        }, { token: this.fresh(), expected: expect.ok });
+            ...plan,
+        }, { token: this.fresh(), expected });
     }
 
     startCheckin() {

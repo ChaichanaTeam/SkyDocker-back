@@ -13,8 +13,9 @@ function expiryDate() {
 }
 
 class Moderator {
-    constructor(number) {
+    constructor(number, rejectRate) {
         this.email = moderatorEmail(number);
+        this.rejectRate = rejectRate;
         this.token = null;
         this.issuedAt = 0;
     }
@@ -75,7 +76,7 @@ class Moderator {
         if (!check(opened, { 'request opened': (res) => res.status === 200 && (json(res, 'documents') || []).length > 0 })) return;
 
         const documents = opened.json('documents');
-        if (Math.random() < MODERATOR_REJECT_RATE) {
+        if (Math.random() < this.rejectRate) {
             const r = post('POST verification-requests/{id}/reject', `verification-requests/${item.id}/reject`, {
                 reason: 'Certificate scan is unreadable, please upload a clearer copy',
             }, { token: this.fresh(), expected: expect.okOr409 });
@@ -102,8 +103,8 @@ class Moderator {
 }
 
 /** A moderator shift: log in, then take whatever the queue gives without a pause until the deadline. */
-export function moderatorShift(number, deadlineMs) {
-    const moderator = new Moderator(number);
+export function moderatorShift(number, deadlineMs, { rejectRate = MODERATOR_REJECT_RATE } = {}) {
+    const moderator = new Moderator(number, rejectRate);
     if (!moderator.login()) return;
 
     const me = get('GET moderator/me', 'moderator/me', { token: moderator.token });

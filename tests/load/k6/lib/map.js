@@ -1,10 +1,13 @@
 import { check, sleep } from 'k6';
 import { CHECKIN_POINT, MAP_BOX_DEG, MAP_SESSION_SECONDS, scaled } from './config.js';
-import { expect, get } from './http.js';
-import { mapSessions } from './metrics.js';
+import { expect, get, json } from './http.js';
+import { mapFeatures, mapKb, mapSessions, mapSteps } from './metrics.js';
 
-function box(center) {
-    const half = MAP_BOX_DEG / 2;
+// Poland, the bbox the map shows fully zoomed out
+export const POLAND = { min_lon: 14.1, min_lat: 49.0, max_lon: 24.2, max_lat: 54.9 };
+
+function box(center, spanDeg) {
+    const half = spanDeg / 2;
     return {
         country_tag: 'PL',
         min_lon: (center.lon - half).toFixed(5),
@@ -14,17 +17,41 @@ function box(center) {
     };
 }
 
-/** One look at the map: the client loads live check-ins and zones of the visible box. */
-export function loadMapView(token, center) {
-    const query = box(center);
+/**
+ * One look at the map: the client loads the live check-ins and the zones of the visible box.
+ * `area` is a center and a span in degrees, or an explicit bbox; `tags` label the metrics (zoom, area).
+ * Returns the number of check-ins in the box.
+ */
+export function viewBox(token, area, tags = {}) {
+    const query = area.bbox ? { country_tag: 'PL', ...area.bbox } : box(area.center, area.span);
+    const opts = { query, group: 'map', expected: expect.okOr404, tags };
 
-    const checkins = get('GET check-in/', 'check-in/', { token, query, group: 'map', expected: expect.okOr404 });
-    const zones = get('GET geo-zone/', 'geo-zone/', {
-        query: { ...query, height_m: 50 }, group: 'map', expected: expect.okOr404,
-    });
+    const checkins = get('GET check-in/', 'check-in/', { ...opts, token });
+    const zones = get('GET geo-zone/', 'geo-zone/', { ...opts, query: { ...query, height_m: 50 } });
+    mapSteps.add(1, tags);
 
     check(checkins, { 'map check-ins loaded': (r) => r.status === 200 || r.status === 404 });
     check(zones, { 'map zones loaded': (r) => r.status === 200 || r.status === 404 });
+
+    const features = checkins.status === 200 ? (json(checkins, 'features') || []).length : 0;
+    mapFeatures.add(features, tags);
+    mapKb.add((checkins.body ? checkins.body.length : 0) / 1024, { ...tags, layer: 'check-ins' });
+    mapKb.add((zones.body ? zones.body.length : 0) / 1024, { ...tags, layer: 'zones' });
+    return features;
+}
+
+/** A click on the map: zones and ground elevation at one point. */
+export function clickPoint(point, tags = {}) {
+    const r = get('GET geo-zone/point', 'geo-zone/point', {
+        query: { country_tag: 'PL', lon: point.lon.toFixed(5), lat: point.lat.toFixed(5), height_m: 50 },
+        group: 'map', expected: expect.okOr404, tags,
+    });
+    check(r, { 'map point loaded': (res) => res.status === 200 || res.status === 404 });
+}
+
+/** One look of the full test, a box of MAP_BOX_DEG around the center. */
+export function loadMapView(token, center) {
+    viewBox(token, { center, span: MAP_BOX_DEG }, { zoom: 'city', area: 'own' });
 }
 
 /**
