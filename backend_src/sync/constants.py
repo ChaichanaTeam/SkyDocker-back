@@ -1,3 +1,4 @@
+from datetime import time, timedelta
 from pathlib import Path
 
 
@@ -14,6 +15,13 @@ MAX_REPORTED_ERRORS = 20
 
 # How far ahead repeating NOTAM schedules are expanded into windows
 ACTIVITY_HORIZON_DAYS = 7
+
+# An AUP day runs from 06:00 UTC to 06:00 UTC of the next day
+AUP_DAY_START_UTC = time(6)
+
+# UUP changes the plan during the day: older activity data no longer tells that a zone is not reserved,
+# twice the default activity poll of 6 h
+ACTIVITY_MAX_AGE = timedelta(hours=12)
 
 # Catalog, activity and terrain write the same zones and windows, the catalog deletes zones with their windows
 GEO_ZONE_LOCK = "geo-zone"

@@ -22,12 +22,16 @@ def _row(
     )
 
 
-def _package(monkeypatch: pytest.MonkeyPatch, rows: list, geometry_state_id: str = "g1") -> dict:
+def _package(
+    monkeypatch: pytest.MonkeyPatch, rows: list, geometry_state_id: str = "g1", covered_until=_START + timedelta(hours=12),
+) -> dict:
     async def windows(country_id, db):
         return rows
 
     monkeypatch.setattr(Queries.GeoZone, "get_package_windows", windows)
-    country = SimpleNamespace(id=1, country_tag="PL")
+    country = SimpleNamespace(
+        id=1, country_tag="PL", activity_synced_at=_START, activity_covered_until=covered_until,
+    )
     return asyncio.run(build_activity_package(country, geometry_state_id, None))  # type: ignore[arg-type]
 
 
@@ -63,4 +67,24 @@ def test_state_id_follows_the_geometry_version(monkeypatch: pytest.MonkeyPatch):
     assert package["geometry_state_id"] == "g1", "The layer must name the geometry version it was built for"
     assert _package(monkeypatch, rows, "g2")["state_id"] != package["state_id"], (
         "Another geometry version must give another activity version"
+    )
+
+
+def test_layer_tells_until_when_it_is_complete(monkeypatch: pytest.MonkeyPatch):
+    package = _package(monkeypatch, [_row(1)])
+    assert (package["synced_at"], package["covered_until"]) == ("2026-12-07T08:00:00Z", "2026-12-07T20:00:00Z"), (
+        "The layer must say when PANSA was read and until when a missing window means not reserved"
+    )
+
+
+def test_never_synced_country_has_no_coverage(monkeypatch: pytest.MonkeyPatch):
+    assert _package(monkeypatch, [], covered_until=None)["covered_until"] is None, (
+        "Without a sync the activity of scheduled zones is unknown"
+    )
+
+
+def test_new_coverage_is_a_new_version(monkeypatch: pytest.MonkeyPatch):
+    rows = [_row(1)]
+    assert _package(monkeypatch, rows)["state_id"] != _package(monkeypatch, rows, covered_until=_START)["state_id"], (
+        "A later coverage with the same windows must still reach the clients"
     )

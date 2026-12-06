@@ -10,9 +10,17 @@ async def build_activity_package(country: Country, geometry_state_id: str, db: A
     """Activity windows of the zones of the geometry version ``geometry_state_id``.
 
     Permanent zones are always active and have no windows; inherited zones follow the windows of their parent.
+    Up to ``covered_until`` a scheduled zone without windows is not reserved, later (or when it is null) its
+    activity is unknown; it changes with every successful activity sync, and so does the version.
     """
     windows = build_windows(await Queries.GeoZone.get_package_windows(country.id, db))
-    content = {"country": country.country_tag, "geometry_state_id": geometry_state_id, "windows": windows}
+    content = {
+        "country": country.country_tag,
+        "geometry_state_id": geometry_state_id,
+        "synced_at": utc_instant(country.activity_synced_at),
+        "covered_until": utc_instant(country.activity_covered_until),
+        "windows": windows,
+    }
 
     return {
         "type": "ActivityLayer",

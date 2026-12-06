@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from pydantic import BaseModel, Field
 
 
@@ -23,6 +25,9 @@ class ActivitySyncReport(BaseModel):
     zones_with_windows: int
     ignored: int = Field(description="Windows of zones that are not scheduled, e.g. CTR hours of service")
     unmatched: list[str] = Field(description="Designators missing from the zone catalog, e.g. reserved sub-sectors")
+    covered_until: datetime = Field(
+        description="Until then a scheduled zone without windows is not reserved; later its activity is unknown"
+    )
 
 
 class TerrainSyncReport(BaseModel):

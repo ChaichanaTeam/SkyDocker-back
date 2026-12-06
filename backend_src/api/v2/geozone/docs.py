@@ -35,6 +35,11 @@ GEOZONE_BASELINE = {
                     "`upper_limit_ft` (null means the zone's own limit) and `source` (aup, uup or notam). "
                     "It names the `geometry_state_id` it was built for: when it differs from your geometry, "
                     "update the geometry first.\n\n"
+                    "The layer also has `synced_at` (when PANSA was last read successfully) and `covered_until`. "
+                    "**Up to `covered_until`** a scheduled zone without a window is not reserved. **After it, or "
+                    "when it is null**, the activity of scheduled and inherited zones is unknown (e.g. PANSA could "
+                    "not be read): show them as \"activity unknown\", never hide them. `covered_until` is the end of "
+                    "the latest published AUP day (AUP days start at 06:00 UTC), at most 12 h after `synced_at`.\n\n"
                     "Whether a zone is active is computed on the device: `permanent` zones are active within "
                     "`valid_from`/`valid_to`, `scheduled` ones inside one of their windows, `inherited` ones "
                     "(e.g. ATZ 1 km and 6 km rings) inside a window of their parent zone (`parent_id`).",

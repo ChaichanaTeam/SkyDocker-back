@@ -27,6 +27,10 @@ class Country(Base):
     name: Mapped[str]                           = mapped_column(VARCHAR(50), nullable=False)
     country_tag: Mapped[str]                    = mapped_column(VARCHAR(2), nullable=False)
 
+    # Last successful activity sync; up to covered_until a scheduled zone without windows is not reserved
+    activity_synced_at: Mapped[Optional[datetime]]      = mapped_column(DateTime(timezone=True))
+    activity_covered_until: Mapped[Optional[datetime]]  = mapped_column(DateTime(timezone=True))
+
     border: Mapped[Optional['CountryBorder']]   = relationship(back_populates="country")
 
 

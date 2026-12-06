@@ -1,5 +1,5 @@
 import re
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Any, Iterable, NamedTuple, Optional
 from uuid import UUID
 
@@ -15,6 +15,8 @@ from backend_src.integrations.pansa import (
 from backend_src.models import ActivityTime, Country, GeoZone, GeoZoneActivityMode, GeoZoneActivitySource
 from .constants import (
     ACTIVITY_HORIZON_DAYS,
+    ACTIVITY_MAX_AGE,
+    AUP_DAY_START_UTC,
     DEFAULT_COUNTRY_NAME,
     DEFAULT_COUNTRY_TAG,
     MAX_REPORTED_ERRORS,
@@ -230,6 +232,10 @@ async def sync_activity(db: AsyncDBSession) -> ActivitySyncReport:
         await db.execute(delete(ActivityTime).where(ActivityTime.id.in_(removed)))
 
     added = [key for key in target if key not in rows]
+    covered_until = activity_coverage(now, [activation.plan_date for activation in activations if activation.plan_date])
+    # stored with the windows, so a failed sync leaves the old coverage to run out
+    country.activity_synced_at = now
+    country.activity_covered_until = covered_until
     db.add_all(
         ActivityTime(
             geo_zone_id=zone_id, start_at=start_at, ends_at=ends_at,
@@ -252,7 +258,25 @@ async def sync_activity(db: AsyncDBSession) -> ActivitySyncReport:
         zones_with_windows=len({key[0] for key in target}),
         ignored=ignored,
         unmatched=sorted(unmatched)[:MAX_REPORTED_ERRORS],
+        covered_until=covered_until,
     )
+
+
+def activity_coverage(synced_at: datetime, plan_dates: Iterable[date]) -> datetime:
+    """Until when the absence of a window means a zone is not reserved.
+
+    The AUP of the current day is always published, the plan of the next day only from the afternoon, so the
+    coverage reaches the end of the latest AUP day seen; UUP may change the plan meanwhile, so it ends
+    ACTIVITY_MAX_AGE after the sync at the latest. NOTAMs are expanded further ahead and do not limit it.
+    """
+    day_start = datetime.combine(synced_at.date(), AUP_DAY_START_UTC, tzinfo=timezone.utc)
+    # the AUP day the sync falls in ends at the next day start
+    current_day_end = day_start if synced_at < day_start else day_start + timedelta(days=1)
+    planned_day_ends = [
+        datetime.combine(plan_date + timedelta(days=1), AUP_DAY_START_UTC, tzinfo=timezone.utc) for plan_date in plan_dates
+    ]
+
+    return min(max([current_day_end, *planned_day_ends]), synced_at + ACTIVITY_MAX_AGE)
 
 
 async def _fetch_activity() -> tuple[list[Activation], list[Notam]]:
