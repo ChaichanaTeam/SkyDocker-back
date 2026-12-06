@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Collection
+from typing import Collection, Optional
 
 from sqlalchemy import Row, cast, exists, func, select
 from sqlalchemy.orm import joinedload
@@ -137,6 +137,16 @@ async def get_package_windows(country_id: int, db: AsyncDBSession) -> list[Row]:
     )
 
     return list(result.all())
+
+
+async def get_details(zone_id: int, db: AsyncDBSession) -> Optional[Row]:
+    """Texts of a zone that the map package leaves out."""
+    result = await db.execute(
+        select(GeoZone.id, GeoZone.type, GeoZone.tag, GeoZone.description_pl, GeoZone.description_en, GeoZone.contact)
+        .where(GeoZone.id == zone_id)
+    )
+
+    return result.one_or_none()
 
 
 async def any_stored(db: AsyncDBSession) -> bool:

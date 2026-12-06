@@ -61,4 +61,11 @@ class APIExceptions:
             detail=detail,
         )
 
+    @staticmethod
+    def service_unavailable(detail: str) -> HTTPException:
+        return HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=detail,
+        )
+
     credentials_exception = unauthorized("Could not validate credentials")

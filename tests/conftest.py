@@ -33,11 +33,13 @@ def test_user():
 
 @pytest.fixture(scope="session")
 def get_endpoint_link():
-    def _get_endpoint_link(version: Literal["live"] | Literal["demo"], path: str):
+    def _get_endpoint_link(version: Literal["live"] | Literal["demo"] | Literal["v2"], path: str):
         if version == "live":
             return constants.LIVE_API_LINK.join(path)
         elif version == "demo":
             return constants.DEMO_API_LINK.join(path)
+        elif version == "v2":
+            return constants.V2_API_LINK.join(path)
 
     return _get_endpoint_link
 

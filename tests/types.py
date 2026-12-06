@@ -2,7 +2,7 @@ from typing import Callable, Literal, Optional, TypedDict
 from httpx import URL
 
 
-EndpointCreator = Callable[[Literal["live"] | Literal["demo"], str], URL]
+EndpointCreator = Callable[[Literal["live"] | Literal["demo"] | Literal["v2"], str], URL]
 
 
 class UserInfo(TypedDict):

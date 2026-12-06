@@ -1,31 +1,52 @@
-from backend_src.api.shared_schemas import GeoJson
+from .schema import GeozoneDetails, GeozoneStateResponse
 
 
 GEOZONE_BASELINE = {
     "name": "Get GeoZone map",
     "summary": "Get GeoZone map",
-    "description": "Fetches all geo-zones that are currently active in requested country.\n\n"
-                    "Fetch is valid 24h, after must be updated\n\n"
-                    "Every geo-zone is separated with LOD level\n\n"
-                    "The response is a GeoJSON collection of geo-zones. Each zone carries:\n\n"
-                    "- `active_now`: whether the zone restricts flights right now. Permanent zones are active "
-                    "within their validity dates, scheduled ones only in an activity window, "
-                    "inherited ones (e.g. ATZ 1 km and 6 km rings) in a window of their parent zone.\n"
-                    "- `activity_time`: current and upcoming windows from AUP/UUP and NOTAMs, "
-                    "empty for permanent zones.\n"
-                    "- `height_rule`: heights above ground for the open category while the zone is active. "
-                    "Up to `free_m` a check-in is enough, up to `max_m` the zone manager consent "
-                    "or a mission plan is needed.\n\n"
-                    "Zone and window limits are in feet above mean sea level, `height_rule` is in metres above ground.\n\n"
-                    "With `height_m` only what a drone flying that high can reach is returned. There is no flight point "
-                    "on a map, so the highest ground inside each zone (from the terrain sync) plus `height_m` and 50 m "
-                    "of margin is taken: zones starting at or above it are left out, and so are activity windows "
-                    "reserved only above it, so `active_now` turns false when such windows are all the zone has. "
-                    "Zones without a measured ground height are always kept. For a precise answer at one place "
-                    "use the point request.",
-    "response_model": GeoJson,
+    "description": "Links to the geo-zones of the country in two layers. The worker publishes a new version of a layer "
+                    "only when its content changes; this request builds nothing and needs no token.\n\n"
+                    "**Flow.** The first call is made without ids and returns `full` links for both layers. Store the "
+                    "packages with their `state_id` values, then send them as `geometry_state_id` and "
+                    "`activity_state_id`. A layer with status `up_to_date` has no link, `diff` links to the changes "
+                    "since the version you sent, `full` links to the whole layer. Links are valid for `expires_in` "
+                    "seconds and are served with `Content-Encoding: gzip`.\n\n"
+                    "**Geometry layer** — a GeoJSON `FeatureCollection` with `country`, `lod_version` and `state_id`. "
+                    "Feature properties:\n"
+                    "- `id`: stable zone id; diffs and activity windows refer to it.\n"
+                    "- `parent_id`, `type`, `tag`, `activity_mode`.\n"
+                    "- `lower_limit_ft`, `upper_limit_ft`: feet above mean sea level.\n"
+                    "- `valid_from`, `valid_to`: UTC instants, null when open.\n"
+                    "- `lod`: the lowest integer map zoom at which the zone is drawn; draw it when "
+                    "`lod <= floor(zoom)`.\n"
+                    "- `severity`: higher is stricter and is drawn on top: dra_p 8, dra_r 7, dra_rh 6, dra_rm 5, "
+                    "dra_rl 4, dra_t 3, dra_u 2, dra_i 1.\n\n"
+                    "Descriptions and contacts are not in the package, load them on tap with `GET /geo-zone/{zone_id}`.\n\n"
+                    "A **geometry diff** has `from`, `to` and `add` (features), `update` (features that replace the "
+                    "ones with the same id) and `remove` (ids).\n\n"
+                    "**Activity layer** — `windows` with `zone_id`, `start`, `end` (UTC instants), `lower_limit_ft`, "
+                    "`upper_limit_ft` (null means the zone's own limit) and `source` (aup, uup or notam). "
+                    "It names the `geometry_state_id` it was built for: when it differs from your geometry, "
+                    "update the geometry first.\n\n"
+                    "Whether a zone is active is computed on the device: `permanent` zones are active within "
+                    "`valid_from`/`valid_to`, `scheduled` ones inside one of their windows, `inherited` ones "
+                    "(e.g. ATZ 1 km and 6 km rings) inside a window of their parent zone (`parent_id`).",
+    "response_model": GeozoneStateResponse,
     "responses": {
-        200: { "description": "GeoJSON collection of geo-zones in the bounding box" },
-        404: { "description": "No geo-zone found in the bounding box" }
+        200: { "description": "Status and links of both layers" },
+        404: { "description": "Unsupported country or a country without geo-zones" },
+        422: { "description": "A state id is not a hex string" },
+        503: { "description": "The geo-zones of the country are not published yet" },
+    }
+}
+
+GEOZONE_DETAILS = {
+    "name": "Get GeoZone details",
+    "summary": "Get GeoZone details",
+    "description": "Descriptions and the contact of one zone of the map package, by its `id`.",
+    "response_model": GeozoneDetails,
+    "responses": {
+        200: { "description": "Texts of the zone" },
+        404: { "description": "No zone with this id on the map" },
     }
 }
