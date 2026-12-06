@@ -36,8 +36,8 @@ def build_features(rows: Iterable[Any]) -> list[dict[str, Any]]:
                 "tag": row.tag,
                 "lower_limit_ft": row.lower_limit_ft,
                 "upper_limit_ft": row.upper_limit_ft,
-                "valid_from": _instant(row.valid_from),
-                "valid_to": _instant(row.valid_to),
+                "valid_from": utc_instant(row.valid_from),
+                "valid_to": utc_instant(row.valid_to),
                 "activity_mode": row.activity_mode.value,
                 "lod": min_zoom(row.diagonal_m, row.center_lat, row.type),
                 "severity": severity(row.type),
@@ -60,7 +60,7 @@ def state_id(country_tag: str, features: list[dict[str, Any]]) -> str:
     return hashlib.sha256(canonical_bytes(content)).hexdigest()
 
 
-def _instant(moment: Optional[datetime]) -> Optional[str]:
+def utc_instant(moment: Optional[datetime]) -> Optional[str]:
     """UTC ISO-8601 with Z; the database stores time zone aware values."""
     if moment is None:
         return None

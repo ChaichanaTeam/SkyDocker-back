@@ -32,3 +32,15 @@ def geometry_diff_key(country_tag: str, from_state_id: str, to_state_id: str) ->
 
 def geometry_manifest_key(country_tag: str) -> str:
     return f"{geometry_prefix(country_tag)}manifest.json"
+
+
+def activity_prefix(country_tag: str) -> str:
+    return f"activity/{country_tag}/"
+
+
+def activity_key(country_tag: str, state_id: str) -> str:
+    return f"{activity_prefix(country_tag)}{state_id}.json"
+
+
+def activity_manifest_key(country_tag: str) -> str:
+    return f"{activity_prefix(country_tag)}manifest.json"

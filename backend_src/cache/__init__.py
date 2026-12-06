@@ -29,6 +29,8 @@ __all__ = [
     "is_worker_alive",
     "save_geometry_pointer",
     "get_geometry_pointer",
+    "save_activity_pointer",
+    "get_activity_pointer",
     "AsyncRedisSession",
 ]
 
@@ -57,4 +59,4 @@ from .sync_lock import acquire_sync_lock, release_sync_lock
 from .review_lock import acquire_review_lock, get_review_holds, release_review_lock, ReviewLock
 from .constants import REVIEW_LOCK_TTL_SECONDS
 from .sync_status import save_sync_status, get_sync_status, get_sync_statuses, beat_worker_heartbeat, is_worker_alive
-from .geozone import save_geometry_pointer, get_geometry_pointer
+from .geozone import save_geometry_pointer, get_geometry_pointer, save_activity_pointer, get_activity_pointer

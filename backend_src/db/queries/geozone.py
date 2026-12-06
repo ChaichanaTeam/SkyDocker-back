@@ -125,6 +125,20 @@ async def get_package_rows(country_id: int, coordinate_decimals: int, db: AsyncD
     return list(result.all())
 
 
+async def get_package_windows(country_id: int, db: AsyncDBSession) -> list[Row]:
+    """Activity windows with the type of their zone; ended windows are already deleted by the activity sync."""
+    result = await db.execute(
+        select(
+            ActivityTime.geo_zone_id, GeoZone.type.label("zone_type"), ActivityTime.start_at, ActivityTime.ends_at,
+            ActivityTime.lower_limit_ft, ActivityTime.upper_limit_ft, ActivityTime.source,
+        )
+        .join(GeoZone, GeoZone.id == ActivityTime.geo_zone_id)
+        .where(GeoZone.country_id == country_id)
+    )
+
+    return list(result.all())
+
+
 async def any_stored(db: AsyncDBSession) -> bool:
     """Whether the catalog sync has stored any geo-zone yet."""
     result = await db.execute(select(exists().where(GeoZone.id.is_not(None))))

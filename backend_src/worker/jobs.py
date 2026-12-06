@@ -46,13 +46,13 @@ class SyncJobs:
             for country in countries:
                 await self.country_border(country.country_tag, trigger="startup")
 
-        if has_zones:
-            # cheap when the published version is up to date
-            await self.publish(trigger="startup")
-
         # activity windows are matched to stored zones
         if has_zones and WorkerSettings.ACTIVITY_INTERVAL_MINUTES:
-            await self.activity(trigger="startup")
+            await self.activity(publish=False, trigger="startup")
+
+        if has_zones:
+            # cheap when the published versions are up to date
+            await self.publish(trigger="startup")
 
     async def catalog(self, attempt: int = 0, trigger: sync.Trigger = "schedule") -> bool:
         """Catalog sync, then the terrain sync loads tiles for zones in new places and measures new zones,
@@ -76,15 +76,20 @@ class SyncJobs:
     async def publish(self, attempt: int = 0, trigger: sync.Trigger = "schedule") -> None:
         await self._run(
             "publish", sync.GEO_ZONE_LOCK, sync.PUBLISH_LOCK_TTL_SECONDS,
-            partial(publish.publish_geometry, redis=self._redis),
+            partial(publish.publish_layers, redis=self._redis),
             trigger, WorkerSettings.RETRY_DELAYS_MINUTES, attempt, self.publish,
         )
 
-    async def activity(self, attempt: int = 0, trigger: sync.Trigger = "schedule") -> None:
-        await self._run(
+    async def activity(self, attempt: int = 0, trigger: sync.Trigger = "schedule", publish: bool = True) -> None:
+        """Activity sync, then the changed windows are published; the start-up publishes once after every sync."""
+        if not await self._run(
             "activity", sync.GEO_ZONE_LOCK, sync.ACTIVITY_LOCK_TTL_SECONDS, sync.sync_activity,
             trigger, WorkerSettings.ACTIVITY_RETRY_DELAYS_MINUTES, attempt, self.activity,
-        )
+        ):
+            return
+
+        if publish:
+            await self.publish(trigger=trigger)
 
     async def border(self) -> None:
         """Borders of the countries that have geo-zones, check-ins there are verified against them."""

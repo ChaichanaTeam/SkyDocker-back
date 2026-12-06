@@ -36,3 +36,7 @@ def worker_heartbeat_key() -> str:
 
 def geometry_pointer_key(country_tag: str) -> str:
     return f"geozone:geometry:{country_tag}"
+
+
+def activity_pointer_key(country_tag: str) -> str:
+    return f"geozone:activity:{country_tag}"

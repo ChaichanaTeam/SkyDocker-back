@@ -3,11 +3,18 @@ import asyncio
 import pytest
 from fakeredis import FakeAsyncRedis
 
-from backend_src import sync
+from backend_src import publish, sync
 from backend_src.cache import get_sync_status
 from backend_src.worker.config import WorkerSettings
 from backend_src.worker.jobs import SyncJobs
 from backend_src.worker.scheduler import create_scheduler
+
+
+async def _published(db, redis) -> publish.PublishReport:
+    return publish.PublishReport(
+        geometry_published=0, geometry_unchanged=1, diffs=0, activity_published=1, activity_unchanged=0, deleted=0,
+        state_ids=[],
+    )
 
 
 def _pending_retries(jobs: SyncJobs) -> list[str]:
@@ -65,6 +72,7 @@ def test_retry_waits_and_is_cancelled_by_regular_run(monkeypatch: pytest.MonkeyP
                 zones_with_windows=0, ignored=0, unmatched=[],
             )
         monkeypatch.setattr(sync, "sync_activity", ok)
+        monkeypatch.setattr(publish, "publish_layers", _published)
         await jobs.activity()
         pending_after, status_after = _pending_retries(jobs), await get_sync_status(redis, "activity")
 

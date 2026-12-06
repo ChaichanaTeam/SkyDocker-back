@@ -22,3 +22,6 @@ COORDINATE_DECIMALS = 6
 
 # Versions a client can update from with a diff, older ones download the full package
 GEOMETRY_HISTORY = 5
+
+# Activity is always sent in full; the previous object stays for clients that just got a link to it
+ACTIVITY_HISTORY = 2
