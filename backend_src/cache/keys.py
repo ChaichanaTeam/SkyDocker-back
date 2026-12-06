@@ -6,6 +6,10 @@ def otp_key(purpose: str, subject: str) -> str:
     return f"otp:{purpose}:{subject}"
 
 
+def otp_attempts(purpose: str, subject: str) -> str:
+    return f"otp_attempts:{purpose}:{subject}"
+
+
 def session_gen_key(subject: str, prefix: str = "") -> str:
     return f"{prefix}session_gen:{subject}"
 

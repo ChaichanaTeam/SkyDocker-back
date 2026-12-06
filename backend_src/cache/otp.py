@@ -4,7 +4,7 @@ from string import ascii_uppercase, digits
 
 from backend_src.core.config import Settings
 from .client import AsyncRedisSession
-from .keys import otp_key
+from .keys import otp_attempts, otp_key
 from .tokens import hash_token
 from .constants import OTP_TTL_SECONDS
 
@@ -23,21 +23,35 @@ def _generate_otp_code() -> str:
     _rng.shuffle(code)
     return ''.join(code)
 
-
 async def issue_otp(redis: AsyncRedisSession, purpose: str, subject: str) -> str:
     code = _generate_otp_code()
     await redis.set(otp_key(purpose, subject), hash_token(code), ex=OTP_TTL_SECONDS)
+    await redis.set(otp_attempts(purpose, subject), 0, ex=OTP_TTL_SECONDS)
 
     return code
 
 
 async def check_otp(redis: AsyncRedisSession, purpose: str, subject: str, code: str) -> bool:
-    stored_hash = await redis.getdel(otp_key(purpose, subject))
+    stored_hash = await redis.get(otp_key(purpose, subject))
+
     if stored_hash is None:
         return False
 
     if isinstance(stored_hash, bytes):
         stored_hash = stored_hash.decode()
 
-    res = hmac.compare_digest(stored_hash, hash_token(code))
-    return res
+    attempts = await redis.incr(otp_attempts(purpose, subject))
+
+    if attempts > Settings.OTP_ATTEMPTS:
+        await redis.delete(otp_key(purpose, subject))
+        await redis.delete(otp_attempts(purpose, subject))
+        return False
+
+    if not hmac.compare_digest(stored_hash, hash_token(code)):
+        return False
+
+    if not await redis.delete(otp_key(purpose, subject)):
+        return False
+
+    await redis.delete(otp_attempts(purpose, subject))
+    return True
