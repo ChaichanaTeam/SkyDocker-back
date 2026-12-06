@@ -1,7 +1,7 @@
 from datetime import datetime
-from typing import Collection, Optional
+from typing import Collection, Mapping, Optional
 
-from sqlalchemy import Row, cast, exists, func, select
+from sqlalchemy import Row, case, cast, exists, func, select
 from sqlalchemy.orm import joinedload
 from geoalchemy2 import Geography
 from geoalchemy2.functions import ST_DWithin, ST_Intersects, ST_MakeEnvelope, ST_MakePoint, ST_SetSRID
@@ -104,19 +104,37 @@ async def get_activity_windows(country_id: int, db: AsyncDBSession) -> list[Row]
     return list(result.all())
 
 
-async def get_package_rows(country_id: int, coordinate_decimals: int, db: AsyncDBSession) -> list[Row]:
-    """Visual fields of the zones with the GeoJSON geometry, the bbox diagonal in metres and the bbox centre latitude."""
+async def get_package_rows(
+    country_id: int, coordinate_decimals: int, band_tolerances: Mapping[int, float], db: AsyncDBSession,
+) -> list[Row]:
+    """Visual fields of the zones with the GeoJSON geometry, its bbox, geodesic area in m², bbox diagonal in metres
+    and bbox centre latitude; ``band_{zoom}`` holds the geometry simplified with the tolerance of that zoom."""
+    polygon = GeoZone.zone_polygon
     geography = Geography(srid=4326)
-    south_west = cast(ST_SetSRID(ST_MakePoint(func.ST_XMin(GeoZone.zone_polygon), func.ST_YMin(GeoZone.zone_polygon)), 4326), geography)
-    north_east = cast(ST_SetSRID(ST_MakePoint(func.ST_XMax(GeoZone.zone_polygon), func.ST_YMax(GeoZone.zone_polygon)), 4326), geography)
+    south_west = cast(ST_SetSRID(ST_MakePoint(func.ST_XMin(polygon), func.ST_YMin(polygon)), 4326), geography)
+    north_east = cast(ST_SetSRID(ST_MakePoint(func.ST_XMax(polygon), func.ST_YMax(polygon)), 4326), geography)
+
+    # some PANSA polygons intersect themselves; the fixed ones may become multipolygons
+    valid = case((func.ST_IsValid(polygon), polygon), else_=func.ST_CollectionExtract(func.ST_MakeValid(polygon), 3))
+    mercator = func.ST_Transform(valid, 3857)
+    bands = [
+        func.ST_AsGeoJSON(
+            func.ST_Transform(func.ST_SimplifyPreserveTopology(mercator, tolerance), 4326), coordinate_decimals,
+        ).label(f"band_{zoom}")
+        for zoom, tolerance in band_tolerances.items()
+    ]
 
     result = await db.execute(
         select(
             GeoZone.id, GeoZone.parent_id, GeoZone.type, GeoZone.tag, GeoZone.lower_limit_ft, GeoZone.upper_limit_ft,
             GeoZone.valid_from, GeoZone.valid_to, GeoZone.activity_mode,
-            func.ST_AsGeoJSON(GeoZone.zone_polygon, coordinate_decimals).label("geometry"),
+            func.ST_AsGeoJSON(polygon, coordinate_decimals).label("geometry"),
+            *bands,
+            func.ST_XMin(polygon).label("min_lon"), func.ST_YMin(polygon).label("min_lat"),
+            func.ST_XMax(polygon).label("max_lon"), func.ST_YMax(polygon).label("max_lat"),
+            func.ST_Area(cast(polygon, geography)).label("area_m2"),
             func.ST_Distance(south_west, north_east).label("diagonal_m"),
-            ((func.ST_YMin(GeoZone.zone_polygon) + func.ST_YMax(GeoZone.zone_polygon)) / 2).label("center_lat"),
+            ((func.ST_YMin(polygon) + func.ST_YMax(polygon)) / 2).label("center_lat"),
         )
         .where(GeoZone.country_id == country_id)
         .order_by(GeoZone.id)
