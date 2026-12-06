@@ -4,7 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from backend_src.api import (
-    MainAPIRouter,
+    MainAPIRoutersRegistry,
     DemoAPIRouter
 )
 from backend_src.cache.client import init_redis
@@ -36,11 +36,11 @@ async def lifespan(app: BackendApp):
         DemoAPIRouter.attach_business_routers()
         app.include_router(DemoAPIRouter)
 
-    MainAPIRouter.attach_base_router()
+    MainAPIRoutersRegistry[0].attach_base_router()
     
     if await app.healthcheck():
-        MainAPIRouter.attach_business_routers()
-
-    app.include_router(MainAPIRouter)
+        for router in MainAPIRoutersRegistry:
+            router.attach_business_routers()
+            app.include_router(router)
     
     yield
