@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Collection
 
-from sqlalchemy import Row, cast, exists, select
+from sqlalchemy import Row, cast, exists, func, select
 from sqlalchemy.orm import joinedload
 from geoalchemy2 import Geography
 from geoalchemy2.functions import ST_DWithin, ST_Intersects, ST_MakeEnvelope, ST_MakePoint, ST_SetSRID
@@ -99,6 +99,27 @@ async def get_activity_windows(country_id: int, db: AsyncDBSession) -> list[Row]
         )
         .join(GeoZone, GeoZone.id == ActivityTime.geo_zone_id)
         .where(GeoZone.country_id == country_id)
+    )
+
+    return list(result.all())
+
+
+async def get_package_rows(country_id: int, coordinate_decimals: int, db: AsyncDBSession) -> list[Row]:
+    """Visual fields of the zones with the GeoJSON geometry, the bbox diagonal in metres and the bbox centre latitude."""
+    geography = Geography(srid=4326)
+    south_west = cast(ST_SetSRID(ST_MakePoint(func.ST_XMin(GeoZone.zone_polygon), func.ST_YMin(GeoZone.zone_polygon)), 4326), geography)
+    north_east = cast(ST_SetSRID(ST_MakePoint(func.ST_XMax(GeoZone.zone_polygon), func.ST_YMax(GeoZone.zone_polygon)), 4326), geography)
+
+    result = await db.execute(
+        select(
+            GeoZone.id, GeoZone.parent_id, GeoZone.type, GeoZone.tag, GeoZone.lower_limit_ft, GeoZone.upper_limit_ft,
+            GeoZone.valid_from, GeoZone.valid_to, GeoZone.activity_mode,
+            func.ST_AsGeoJSON(GeoZone.zone_polygon, coordinate_decimals).label("geometry"),
+            func.ST_Distance(south_west, north_east).label("diagonal_m"),
+            ((func.ST_YMin(GeoZone.zone_polygon) + func.ST_YMax(GeoZone.zone_polygon)) / 2).label("center_lat"),
+        )
+        .where(GeoZone.country_id == country_id)
+        .order_by(GeoZone.id)
     )
 
     return list(result.all())
