@@ -6,7 +6,7 @@ from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from loguru import logger
 from pydantic import BaseModel
 
-from backend_src import sync
+from backend_src import publish, sync
 from backend_src.cache import AsyncRedisSession
 from backend_src.db import AsyncDBSession, AsyncSessionMaker, Queries
 from .config import WorkerSettings
@@ -46,12 +46,17 @@ class SyncJobs:
             for country in countries:
                 await self.country_border(country.country_tag, trigger="startup")
 
+        if has_zones:
+            # cheap when the published version is up to date
+            await self.publish(trigger="startup")
+
         # activity windows are matched to stored zones
         if has_zones and WorkerSettings.ACTIVITY_INTERVAL_MINUTES:
             await self.activity(trigger="startup")
 
     async def catalog(self, attempt: int = 0, trigger: sync.Trigger = "schedule") -> bool:
-        """Catalog sync, then the terrain sync loads tiles for zones in new places and measures new zones."""
+        """Catalog sync, then the terrain sync loads tiles for zones in new places and measures new zones,
+        then the changed zones are published for the map."""
         if not await self._run(
             "catalog", sync.GEO_ZONE_LOCK, sync.CATALOG_LOCK_TTL_SECONDS, sync.sync_catalog,
             trigger, WorkerSettings.RETRY_DELAYS_MINUTES, attempt, self.catalog,
@@ -59,12 +64,20 @@ class SyncJobs:
             return False
 
         await self.terrain(trigger=trigger)
+        await self.publish(trigger=trigger)
         return True
 
     async def terrain(self, attempt: int = 0, trigger: sync.Trigger = "schedule") -> None:
         await self._run(
             "terrain", sync.GEO_ZONE_LOCK, sync.TERRAIN_LOCK_TTL_SECONDS, sync.sync_terrain,
             trigger, WorkerSettings.RETRY_DELAYS_MINUTES, attempt, self.terrain,
+        )
+
+    async def publish(self, attempt: int = 0, trigger: sync.Trigger = "schedule") -> None:
+        await self._run(
+            "publish", sync.GEO_ZONE_LOCK, sync.PUBLISH_LOCK_TTL_SECONDS,
+            partial(publish.publish_geometry, redis=self._redis),
+            trigger, WorkerSettings.RETRY_DELAYS_MINUTES, attempt, self.publish,
         )
 
     async def activity(self, attempt: int = 0, trigger: sync.Trigger = "schedule") -> None:

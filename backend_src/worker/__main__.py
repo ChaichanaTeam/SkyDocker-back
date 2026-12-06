@@ -15,7 +15,7 @@ def main() -> None:
     run = commands.add_parser(
         "run", help="run a sync now and exit: 0 ok, 1 failed, 2 did not start because another sync is running",
     )
-    run.add_argument("job", choices=RUN_ORDER, help="catalog is followed by terrain; all runs every sync in order")
+    run.add_argument("job", choices=RUN_ORDER, help="catalog is followed by terrain and publish; all runs every sync in order")
     seed = commands.add_parser(
         "seed", help="create the missing profiles from a JSON file and exit: 0 ok, 1 failed; existing ones are kept",
     )

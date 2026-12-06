@@ -32,3 +32,7 @@ def sync_status_key() -> str:
 
 def worker_heartbeat_key() -> str:
     return "sync:worker:heartbeat"
+
+
+def geometry_pointer_key(country_tag: str) -> str:
+    return f"geozone:geometry:{country_tag}"

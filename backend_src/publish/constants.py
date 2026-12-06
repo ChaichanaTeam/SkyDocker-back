@@ -19,3 +19,6 @@ LOD_STRICT_BONUS = {GeoZoneType.DRA_P: 2, GeoZoneType.DRA_R: 1}
 
 # About 0.1 m, enough for the map and stable for the hash
 COORDINATE_DECIMALS = 6
+
+# Versions a client can update from with a diff, older ones download the full package
+GEOMETRY_HISTORY = 5

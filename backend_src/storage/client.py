@@ -1,6 +1,7 @@
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import datetime
-from typing import AsyncGenerator
+from typing import AsyncGenerator, AsyncIterator, Optional
 
 import aioboto3
 from botocore.config import Config
@@ -37,8 +38,17 @@ class Storage:
         # Signs URLs for the public address, presigning makes no request
         self._signer = signer
 
-    async def put_object(self, bucket: str, key: str, body: bytes, content_type: str) -> None:
-        await self._s3.put_object(Bucket=bucket, Key=key, Body=body, ContentType=content_type)
+    async def put_object(
+        self, bucket: str, key: str, body: bytes, content_type: str, content_encoding: Optional[str] = None,
+    ) -> None:
+        extra = {"ContentEncoding": content_encoding} if content_encoding else {}
+        await self._s3.put_object(Bucket=bucket, Key=key, Body=body, ContentType=content_type, **extra)
+
+    async def get_object(self, bucket: str, key: str) -> bytes:
+        """Stored bytes as they are, a gzip-encoded object stays compressed."""
+        response = await self._s3.get_object(Bucket=bucket, Key=key)
+        async with response["Body"] as body:
+            return await body.read()
 
     async def copy_object(self, source_bucket: str, source_key: str, bucket: str, key: str) -> None:
         await self._s3.copy_object(CopySource={"Bucket": source_bucket, "Key": source_key}, Bucket=bucket, Key=key)
@@ -66,6 +76,12 @@ class Storage:
         return True
 
 
-async def get_storage() -> AsyncGenerator[Storage, None]:
+@asynccontextmanager
+async def open_storage() -> AsyncIterator[Storage]:
     async with _client(Settings.STORAGE_URL) as s3, _client(Settings.STORAGE_PUBLIC_URL) as signer:
         yield Storage(s3, signer)
+
+
+async def get_storage() -> AsyncGenerator[Storage, None]:
+    async with open_storage() as storage:
+        yield storage
