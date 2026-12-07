@@ -3,6 +3,12 @@ const env = (name, fallback) => (__ENV[name] !== undefined && __ENV[name] !== ''
 
 export const BASE_URL = env('BASE_URL', 'http://localhost:8000').replace(/\/+$/, '');
 export const API = `${BASE_URL}/api/v1`;
+export const API_V2 = `${BASE_URL}/api/v2`;
+
+// v1: the map loads zones for every box from GET geo-zone/; v2: the zones are a package on the device,
+// synced through GET v2 geo-zone/ and downloaded from the storage
+export const MAP_API = env('MAP_API', 'v1');
+if (MAP_API !== 'v1' && MAP_API !== 'v2') throw new Error(`MAP_API must be v1 or v2, not ${MAP_API}`);
 export const DEMO = `${BASE_URL}/api/demo`;
 
 // DEBUG=1 makes the OTP fixed, see OTP_CODE in .env

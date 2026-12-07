@@ -22,6 +22,9 @@ COLORS = ["#257de0", "#f47230", "#00b894", "#6a4ce2"]
 TEXT, TEXT2 = "#191919", "#666666"
 ZOOMS = ["local", "city", "region", "country"]
 FLIGHT_CALLS = ["POST check-in/preview", "POST check-in/", "GET pilots/me/check-ins/active", "POST check-in/end"]
+# v2 map: versions, zone taps and package downloads, merged over zooms (a v1 run has none of them)
+V2_CALLS = [("map v2: versions", "GET v2 geo-zone/"), ("map v2: zone tap", "GET v2 geo-zone/{id}"),
+            ("package: geometry", "GET package geometry"), ("package: activity", "GET package activity")]
 plt.rcParams.update({
     "font.family": ["Arial", "DejaVu Sans"], "font.size": 9.5, "text.color": TEXT, "axes.labelcolor": TEXT2,
     "xtick.color": TEXT2, "ytick.color": TEXT2, "axes.edgecolor": "#bdbdbd", "axes.grid": True,
@@ -143,8 +146,11 @@ def main():
     # 2. p95 of the flight calls and the map by zoom, in the steady phase... over the whole run per call
     labels = FLIGHT_CALLS + [f"map: check-ins [{z}]" for z in ZOOMS] + [f"map: zones [{z}]" for z in ZOOMS]
     keys = [(c, "") for c in FLIGHT_CALLS] + [("GET check-in/", z) for z in ZOOMS] + [("GET geo-zone/", z) for z in ZOOMS]
+    labels += [label for label, _ in V2_CALLS]
+    merged = lambda r, name: [v for (n, _), vs in r["dur"].items() if n == name for v in vs]
+    series = [[p(r["dur"].get(k, []), 95) for k in keys] + [p(merged(r, name), 95) for _, name in V2_CALLS] for r in runs]
     fig, ax = plt.subplots(figsize=(9, 0.9 + 0.42 * len(labels) * max(1, len(runs) * 0.6)), dpi=150)
-    grouped_barh(ax, labels, [[p(r["dur"].get(k, []), 95) for k in keys] for r in runs], names)
+    grouped_barh(ax, labels, series, names)
     ax.set_xscale("log"); ax.set_xlim(10, 60000)
     ax.set_xticks([10, 100, 1000, 10000]); ax.set_xticklabels(["10", "100", "1,000", "10,000"])
     ax.axvline(300, color=TEXT2, lw=1, ls=(0, (4, 3)))
@@ -153,7 +159,7 @@ def main():
     fig.tight_layout(); fig.savefig(os.path.join(args.out, "2-p95-per-request.png")); plt.close(fig)
 
     # 3. map traffic by layer and zoom
-    layers = [(l, z) for l in ("zones", "check-ins") for z in ZOOMS]
+    layers = [(l, z) for l in ("zones", "check-ins") for z in ZOOMS] + [("zones", "package")]
     labels = [f"{l} [{z}]" for l, z in layers]
     fig, (a1, a2) = plt.subplots(1, 2, figsize=(10, 4.2), dpi=150, sharey=True)
     avg = lambda r, k: float(np.mean(r["kb"][k])) if r["kb"].get(k) and np.mean(r["kb"][k]) > 0.05 else np.nan

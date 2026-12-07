@@ -4,10 +4,10 @@
 import exec from 'k6/execution';
 import http from 'k6/http';
 import { check, fail, sleep } from 'k6';
-import { API } from './lib/config.js';
+import { API, API_V2, MAP_API } from './lib/config.js';
 import { CITIES, CITY_KEYS, OTHER_REGIONS, candidates, cityOf } from './lib/cities.js';
 import { expect, get, json, post } from './lib/http.js';
-import { POLAND, clickPoint, viewBox } from './lib/map.js';
+import { MapV2, POLAND, clickPoint, viewBox } from './lib/map.js';
 import * as m from './lib/metrics.js';
 import { Pilot } from './lib/pilot.js';
 
@@ -19,8 +19,17 @@ const VIEWER_EVERY = Math.max(1, Math.round(1 / parseFloat(__ENV.VIEWER_SHARE ||
 const GRID = parseInt(__ENV.POINT_GRID || '8', 10); // GRID x GRID candidate take-off points per city
 const MIN_POINTS = 10;
 const TARGET_ACTIVE = Math.min(500, Math.floor(PILOTS * 0.92));
+const V2 = MAP_API === 'v2';
+const SYNC_SECONDS = 60; // a v2 map checks its versions once a minute
+
+// Update storm (v2): STORM_AT seconds into the hold every pilot syncs within STORM_SPREAD seconds, holding the
+// geometry STORM_FROM (diff) or nothing (full), as after a new version was published
+const STORM_AT = __ENV.STORM_AT ? parseFloat(__ENV.STORM_AT) : null;
+const STORM_SPREAD = parseFloat(__ENV.STORM_SPREAD || '60');
+const STORM_FROM = __ENV.STORM_FROM || null;
 
 if (!SEED_ID) throw new Error('Set -e SEED_ID=<id> of a seed-flights.js run');
+if (STORM_AT !== null && !V2) throw new Error('STORM_AT needs MAP_API=v2');
 
 // Low and short, so the flight fits under the free limit of city CTR/ATZ zones with a light drone
 const PLAN = { height: 25, range: 50, duration: Math.min(180, Math.ceil((RAMP_SECONDS + HOLD_SECONDS) / 60) + 5) };
@@ -54,6 +63,12 @@ export const options = {
         'http_req_duration{name:POST check-in/}': ['p(95)<500'],
         'http_req_duration{name:POST check-in/end}': ['p(95)<500'],
         'http_req_duration{name:GET pilots/me/check-ins/active}': ['p(95)<300'],
+        ...(V2 ? {
+            'http_req_duration{name:GET v2 geo-zone/}': ['p(95)<300'],
+            'http_req_duration{name:GET v2 geo-zone/{id}}': ['p(95)<300'],
+            'http_req_duration{group:package,phase:normal}': ['p(95)<2000'],
+        } : {}),
+        ...(STORM_AT !== null ? { 'http_req_duration{group:package,phase:storm}': ['p(95)<5000'] } : {}),
     },
     setupTimeout: '5m',
     summaryTrendStats: ['avg', 'min', 'med', 'p(90)', 'p(95)', 'p(99)', 'max'],
@@ -92,9 +107,24 @@ export function setup() {
     const baseline = countLive(probe);
     console.log(`check-ins already live before the run: ${baseline}`);
 
+    const zoneIds = V2 ? packageZoneIds() : [];
     const endAt = Date.now() + (RAMP_SECONDS + HOLD_SECONDS) * 1000;
-    console.log(`flights ${SEED_ID}: ${PILOTS} pilots, ramp ${RAMP_SECONDS}s, hold ${HOLD_SECONDS}s, plan ${JSON.stringify(PLAN)}`);
-    return { points, endAt, baseline };
+    const stormAt = STORM_AT !== null ? endAt - (HOLD_SECONDS - STORM_AT) * 1000 : null;
+    console.log(`flights ${SEED_ID}: ${PILOTS} pilots, ramp ${RAMP_SECONDS}s, hold ${HOLD_SECONDS}s, map ${MAP_API}, plan ${JSON.stringify(PLAN)}`);
+    if (stormAt) console.log(`update storm ${STORM_AT}s into the hold, over ${STORM_SPREAD}s, from ${STORM_FROM || 'nothing (full)'}`);
+    return { points, endAt, baseline, zoneIds, stormAt };
+}
+
+/** Ids of the zones of the current geometry package, the zones a v2 viewer can tap. */
+function packageZoneIds() {
+    const state = http.get(`${API_V2}/geo-zone/?country_tag=PL`);
+    if (state.status !== 200) fail(`GET v2 geo-zone/ answered ${state.status}, publish the geo-zones first`);
+
+    const geometry = http.get(state.json('geometry.url'));
+    if (geometry.status !== 200) fail(`The geometry package answered ${geometry.status}`);
+    const ids = geometry.json('features.#.properties.id');
+    console.log(`geometry ${state.json('geometry.state_id').slice(0, 12)}: ${ids.length} zones`);
+    return ids;
 }
 
 /** Preview + start; the jittered point first, then other passing points of the city. */
@@ -126,8 +156,8 @@ function startFlight(pilot, city, points) {
     return null;
 }
 
-/** One map step of a viewer: 60% own places, 40% other regions, sometimes a click on a point. */
-function viewerStep(pilot, city, own) {
+/** One map step of a viewer: 60% own places, 40% other regions, sometimes a click on a point or a zone. */
+function viewerStep(pilot, city, own, map, zoneIds) {
     const r = Math.random();
     let area;
     let tags;
@@ -148,6 +178,12 @@ function viewerStep(pilot, city, own) {
     } else {
         area = { bbox: POLAND };
         tags = { zoom: 'country', area: 'other' };
+    }
+
+    if (map) {
+        map.view(pilot.fresh(), area, tags);
+        if (Math.random() < 0.1) map.tap(zoneIds[Math.floor(Math.random() * zoneIds.length)], tags);
+        return;
     }
 
     viewBox(pilot.fresh(), area, tags);
@@ -171,7 +207,11 @@ export function flight(data) {
     if (!own) return;
 
     const viewer = index % VIEWER_EVERY === VIEWER_EVERY - 1;
+    const map = V2 ? new MapV2() : null;
+    // pilots join the storm one after another over STORM_SPREAD, like phones whose minute polls fall apart
+    let stormAt = data.stormAt ? data.stormAt + (index / PILOTS) * STORM_SPREAD * 1000 : null;
     let nextStatusAt = 0;
+    let nextSyncAt = 0;
     while (Date.now() < data.endAt) {
         if (Date.now() >= nextStatusAt) {
             const active = get('GET pilots/me/check-ins/active', 'pilots/me/check-ins/active', { token: pilot.fresh() });
@@ -179,11 +219,22 @@ export function flight(data) {
             nextStatusAt = Date.now() + 60 * 1000;
         }
 
+        if (stormAt && Date.now() >= stormAt) {
+            if (!map.sync({ phase: 'storm' }, STORM_FROM)) flightFailed('storm-sync', null);
+            stormAt = null;
+            nextSyncAt = Date.now() + SYNC_SECONDS * 1000;
+        }
+
         if (viewer) {
-            viewerStep(pilot, city, own);
+            if (map && Date.now() >= nextSyncAt) {
+                if (!map.sync({ phase: 'normal' })) flightFailed('map-sync', null);
+                nextSyncAt = Date.now() + SYNC_SECONDS * 1000;
+            }
+            viewerStep(pilot, city, own, map, data.zoneIds);
             sleep(between(3, 5));
         } else {
-            sleep(Math.max(0, Math.min(nextStatusAt, data.endAt) - Date.now()) / 1000);
+            const wakeAt = Math.min(nextStatusAt, data.endAt, stormAt || Infinity);
+            sleep(Math.max(0, wakeAt - Date.now()) / 1000);
         }
     }
 

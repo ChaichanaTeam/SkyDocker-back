@@ -31,3 +31,6 @@ export const activeCheckinsSeen = new Trend('active_checkins_seen');
 export const mapFeatures = new Trend('map_features');
 export const mapKb = new Trend('map_kb');
 export const mapSteps = new Counter('map_steps');
+
+// v2 map: packages downloaded from the storage, tagged layer (geometry/activity) and status (full/diff)
+export const packageDownloads = new Counter('package_downloads');

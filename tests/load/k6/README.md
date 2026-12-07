@@ -156,3 +156,33 @@ uv run --no-project --with matplotlib --with numpy python tests/load/k6/report/f
 ```
 
 It writes `1-live-checkins-and-p95.png`, `2-p95-per-request.png`, `3-map-traffic.png`, `4-headline.png` and `metrics.json`. A version keeps its colour in every chart. Compare runs made with the same `PILOTS`, `RAMP_SECONDS`, `HOLD_SECONDS` and `VIEWER_SHARE`, otherwise the load differs.
+
+### The v2 map
+
+`-e MAP_API=v2` makes the viewers behave like the v2 app. The zones are a package kept on the device:
+- On the first map step, the viewer calls `GET v2 geo-zone/` without versions. Then it downloads the full geometry and activity packages from the storage by the presigned links (`GET package geometry` / `GET package activity`, group `package`).
+- Once a minute, the viewer calls `GET v2 geo-zone/` with the versions it holds. It downloads only what the answer links (a `diff`, a `full` layer, or nothing).
+- A pan loads only `GET check-in/` for the box, because the zones are already on the device.
+- A tap (10% of the steps) calls `GET v2 geo-zone/{id}` for a zone of the package, in place of `geo-zone/point`.
+
+The geo-zones must be published first (`python -m backend_src.worker run publish`). The k6 container must reach the storage address of the links (`STORAGE_PUBLIC_URL`).
+
+Extra thresholds: `GET v2 geo-zone/` and `GET v2 geo-zone/{id}` `p95 < 300 ms`, package downloads `p95 < 2 s`.
+
+### Update storm (v2)
+
+This scenario reproduces the moment after a new geometry version is published. Every pilot syncs at once, viewers or not, and downloads the update from the storage. No real publish is needed: a client holding an older version from the history gets the same download.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `STORM_AT` | off | seconds into the hold when the storm starts; needs `MAP_API=v2` |
+| `STORM_SPREAD` | `60` | the pilots join one by one over this many seconds (60 = their minute polls; 10 = worst case) |
+| `STORM_FROM` | empty | the geometry version the pilots hold: an id from the history gives a `diff`; empty gives the `full` package (worst case) |
+
+Downloads of the storm are tagged `phase:storm` and must stay under `p95 < 5 s`. The flight calls keep their own thresholds, so a storm that slows down check-ins fails the run. Watch the storage while the storm runs: `docker stats skydocker_storage` (its limit is 1 GB).
+
+```bash
+$K -e MAP_API=v1 --out csv=/out/flights/v1/flights.csv.gz /scripts/flights.js
+$K -e MAP_API=v2 --out csv=/out/flights/v2/flights.csv.gz /scripts/flights.js
+$K -e MAP_API=v2 -e STORM_AT=300 -e STORM_SPREAD=10 --out csv=/out/flights/v2-storm/flights.csv.gz /scripts/flights.js
+```
