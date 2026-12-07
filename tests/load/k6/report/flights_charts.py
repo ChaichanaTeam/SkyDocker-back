@@ -151,8 +151,9 @@ def main():
     series = [[p(r["dur"].get(k, []), 95) for k in keys] + [p(merged(r, name), 95) for _, name in V2_CALLS] for r in runs]
     fig, ax = plt.subplots(figsize=(9, 0.9 + 0.42 * len(labels) * max(1, len(runs) * 0.6)), dpi=150)
     grouped_barh(ax, labels, series, names)
-    ax.set_xscale("log"); ax.set_xlim(10, 60000)
-    ax.set_xticks([10, 100, 1000, 10000]); ax.set_xticklabels(["10", "100", "1,000", "10,000"])
+    # from 1 ms: small v2 packages download in a few milliseconds
+    ax.set_xscale("log"); ax.set_xlim(1, 60000)
+    ax.set_xticks([1, 10, 100, 1000, 10000]); ax.set_xticklabels(["1", "10", "100", "1,000", "10,000"])
     ax.axvline(300, color=TEXT2, lw=1, ls=(0, (4, 3)))
     ax.set_xlabel("p95, ms (log; dashed — 300 ms)"); ax.set_title(f"p95 per request ({title_tail})")
     ax.legend(loc="lower right")
