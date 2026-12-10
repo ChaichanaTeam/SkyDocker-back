@@ -12,3 +12,35 @@ def organizer_prefix(pilot_id: int) -> str:
 
 def organizer_key(pilot_id: int, document_type: str, ext: str) -> str:
     return f"{organizer_prefix(pilot_id)}{document_type}/{uuid4().hex}.{ext}"
+
+
+def geometry_prefix(country_tag: str) -> str:
+    return f"geometry/{country_tag}/"
+
+
+def geometry_key(country_tag: str, state_id: str) -> str:
+    return f"{geometry_prefix(country_tag)}{state_id}.json"
+
+
+def geometry_diff_prefix(country_tag: str) -> str:
+    return f"{geometry_prefix(country_tag)}diff/"
+
+
+def geometry_diff_key(country_tag: str, from_state_id: str, to_state_id: str) -> str:
+    return f"{geometry_diff_prefix(country_tag)}{from_state_id}_{to_state_id}.json"
+
+
+def geometry_manifest_key(country_tag: str) -> str:
+    return f"{geometry_prefix(country_tag)}manifest.json"
+
+
+def activity_prefix(country_tag: str) -> str:
+    return f"activity/{country_tag}/"
+
+
+def activity_key(country_tag: str, state_id: str) -> str:
+    return f"{activity_prefix(country_tag)}{state_id}.json"
+
+
+def activity_manifest_key(country_tag: str) -> str:
+    return f"{activity_prefix(country_tag)}manifest.json"

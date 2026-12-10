@@ -23,3 +23,14 @@ export const reviewLockConflicts = new Counter('review_lock_conflicts');
 export const alreadyDecided = new Counter('review_already_decided');
 
 export const flowFailures = new Counter('flow_failures');
+
+// flights test
+export const seedReady = new Counter('seed_ready');
+// a Trend, not a Gauge: thresholds on a Gauge see only its last value, the test needs the max
+export const activeCheckinsSeen = new Trend('active_checkins_seen');
+export const mapFeatures = new Trend('map_features');
+export const mapKb = new Trend('map_kb');
+export const mapSteps = new Counter('map_steps');
+
+// v2 map: packages downloaded from the storage, tagged layer (geometry/activity) and status (full/diff)
+export const packageDownloads = new Counter('package_downloads');

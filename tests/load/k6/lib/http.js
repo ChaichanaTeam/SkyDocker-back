@@ -1,5 +1,5 @@
 import http from 'k6/http';
-import { API } from './config.js';
+import { API, API_V2 } from './config.js';
 
 // Statuses that are a normal answer, not a failure: 404 for an empty map area, 409 for a review lock
 const OK = http.expectedStatuses({ min: 200, max: 299 });
@@ -8,29 +8,42 @@ const OK_OR_409 = http.expectedStatuses({ min: 200, max: 299 }, 409);
 
 export const expect = { ok: OK, okOr404: OK_OR_404, okOr409: OK_OR_409 };
 
-function params(name, { token, headers, group, expected, query } = {}) {
+// `tags` adds custom tags (e.g. map zoom) to the request metrics
+function params(name, { token, headers, group, expected, tags } = {}) {
     const all = { 'Content-Type': 'application/json', ...(headers || {}) };
     if (token) all.Authorization = `Bearer ${token}`;
 
     return {
         headers: all,
-        tags: { name, group: group || name.split(' ')[1].split('/')[0] },
+        tags: { ...(tags || {}), name, group: group || name.split(' ')[1].split('/')[0] },
         responseCallback: expected || OK,
     };
 }
 
-function url(path, query) {
-    if (!query) return `${API}/${path}`;
+function url(path, query, base = API) {
+    if (!query) return `${base}/${path}`;
 
     const qs = Object.entries(query)
         .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`)
         .join('&');
-    return `${API}/${path}?${qs}`;
+    return `${base}/${path}?${qs}`;
 }
 
 // `name` is "METHOD path-template", it groups the metrics of /x/{id} under one row
 export function get(name, path, opts = {}) {
     return http.get(url(path, opts.query), params(name, opts));
+}
+
+export function getV2(name, path, opts = {}) {
+    return http.get(url(path, opts.query, API_V2), params(name, opts));
+}
+
+/**
+ * GET of an absolute link, e.g. a presigned storage link. The body is dropped (`responseType: 'none'`):
+ * hundreds of VUs must not hold megabytes each, the transfer is still timed and counted.
+ */
+export function getUrl(name, link, opts = {}) {
+    return http.get(link, { ...params(name, opts), responseType: 'none' });
 }
 
 export function post(name, path, body, opts = {}) {

@@ -1,5 +1,7 @@
 VERIFICATION_BUCKET = "verification"
 ORGANIZER_BUCKET = "organizer"
+# Geo-zone packages for the map, public data, not encrypted
+GEOZONE_BUCKET = "geozone"
 
 PRESIGNED_TTL_SECONDS = 5 * 60
 MAX_DOCUMENT_SIZE = 10 * 1024 * 1024

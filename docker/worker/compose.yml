@@ -12,6 +12,11 @@ services:
       PANSA_API_URL: ${PANSA_API_URL:-}
       PANSA_API_KEY: ${PANSA_API_KEY}
       PANSA_USER_AGENT: ${PANSA_USER_AGENT:-}
+      # published geo-zone packages
+      STORAGE_URL: ${STORAGE_URL}
+      STORAGE_PUBLIC_URL: ${STORAGE_PUBLIC_URL}
+      STORAGE_APP_KEY: ${STORAGE_APP_KEY}
+      STORAGE_APP_SECRET: ${STORAGE_APP_SECRET}
       # "-" keeps a variable set empty in .env empty, that disables the job; an unset one falls back to the default
       SYNC_TIMEZONE: ${SYNC_TIMEZONE:-Europe/Warsaw}
       SYNC_CATALOG_CRON: "${SYNC_CATALOG_CRON-0 3 * * *}"
@@ -41,3 +46,5 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      storage-init:
+        condition: service_completed_successfully

@@ -12,7 +12,7 @@ s3() {
         --user "${STORAGE_ADMIN_KEY}:${STORAGE_ADMIN_SECRET}" "$@"
 }
 
-for bucket in verification organizer wiki; do
+for bucket in verification organizer wiki geozone; do
     if s3 -o /dev/null -I "${S3}/${bucket}"; then
         echo "Bucket ${bucket} exists"
     else

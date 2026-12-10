@@ -5,7 +5,7 @@ from loguru import logger
 from pydantic import BaseModel
 from redis.asyncio import Redis
 
-from backend_src import sync
+from backend_src import publish, sync
 from backend_src.cache import AsyncRedisSession
 from backend_src.core.config import Settings
 from backend_src.core.logger import setup_logging
@@ -22,13 +22,15 @@ _SYNCS: dict[str, tuple[str, int, Action]] = {
     "activity": (sync.GEO_ZONE_LOCK, sync.ACTIVITY_LOCK_TTL_SECONDS, sync.sync_activity),
 }
 
-# The same order as the worker start: borders and activity need the catalog, the catalog is followed by the terrain
+# The same order as the worker start: borders and activity need the catalog, the catalog is followed by the terrain;
+# publishing goes after the syncs that change zones or windows
 RUN_ORDER = {
-    "catalog": ("catalog", "terrain"),
+    "catalog": ("catalog", "terrain", "publish"),
     "terrain": ("terrain",),
-    "activity": ("activity",),
+    "activity": ("activity", "publish"),
     "border": ("border",),
-    "all": ("catalog", "terrain", "border", "activity"),
+    "publish": ("publish",),
+    "all": ("catalog", "terrain", "border", "activity", "publish"),
 }
 
 
@@ -48,6 +50,11 @@ async def run_once(job: str) -> int:
 
 
 async def _run_step(step: str, redis: AsyncRedisSession) -> int:
+    if step == "publish":
+        return await _run_sync(
+            step, sync.GEO_ZONE_LOCK, sync.PUBLISH_LOCK_TTL_SECONDS, partial(publish.publish_layers, redis=redis), redis,
+        )
+
     if step != "border":
         lock, lock_ttl_seconds, action = _SYNCS[step]
         return await _run_sync(step, lock, lock_ttl_seconds, action, redis)

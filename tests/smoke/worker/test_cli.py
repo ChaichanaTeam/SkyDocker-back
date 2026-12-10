@@ -56,5 +56,10 @@ def test_busy_run(monkeypatch: pytest.MonkeyPatch, server: FakeServer):
 
 
 def test_catalog_is_followed_by_terrain():
-    assert cli.RUN_ORDER["catalog"] == ("catalog", "terrain"), "A manual catalog sync must also load the terrain"
-    assert cli.RUN_ORDER["all"][-1] == "activity", "Activity windows are matched to zones, so they go last"
+    assert cli.RUN_ORDER["catalog"] == ("catalog", "terrain", "publish"), (
+        "A manual catalog sync must also load the terrain and publish the changed zones"
+    )
+    assert cli.RUN_ORDER["activity"] == ("activity", "publish"), "A manual activity sync must publish the changed windows"
+    assert cli.RUN_ORDER["all"][-2:] == ("activity", "publish"), (
+        "Activity windows are matched to zones, so they go last, followed by the publish of both layers"
+    )

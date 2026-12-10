@@ -33,3 +33,20 @@ def supported_countries(client: Client, user: Optional[UserInfo], get_endpoint_l
     r = client.get(**request)
 
     return r
+
+
+def geozone_state(
+    client: Client, get_endpoint_link: EndpointCreator, country_tag: str,
+    geometry_state_id: Optional[str] = None, activity_state_id: Optional[str] = None,
+) -> Response:
+    params = {"country_tag": country_tag}
+    if geometry_state_id is not None:
+        params["geometry_state_id"] = geometry_state_id
+    if activity_state_id is not None:
+        params["activity_state_id"] = activity_state_id
+
+    return client.get(get_endpoint_link("v2", "geo-zone/"), params=params)
+
+
+def geozone_details(client: Client, get_endpoint_link: EndpointCreator, zone_id: int) -> Response:
+    return client.get(get_endpoint_link("v2", f"geo-zone/{zone_id}"))

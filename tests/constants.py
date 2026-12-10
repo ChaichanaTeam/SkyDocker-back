@@ -9,6 +9,7 @@ load_dotenv()
 BASE_HOST = os.getenv("BASE_HOST", "localhost")
 LIVE_API_LINK = httpx.URL(f"http://{BASE_HOST}:8000/api/v1/")
 DEMO_API_LINK = httpx.URL(f"http://{BASE_HOST}:8000/api/demo/")
+V2_API_LINK = httpx.URL(f"http://{BASE_HOST}:8000/api/v2/")
 OTP_CODE = os.getenv("OTP_CODE")
 # Must match the server's OTP_ATTEMPTS
 OTP_ATTEMPTS = int(os.getenv("OTP_ATTEMPTS", 3))

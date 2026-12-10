@@ -11,7 +11,8 @@
       "actions": [
         "Read:verification", "Write:verification", "List:verification", "Tagging:verification",
         "Read:organizer", "Write:organizer", "List:organizer", "Tagging:organizer",
-        "Read:wiki", "Write:wiki", "List:wiki", "Tagging:wiki"
+        "Read:wiki", "Write:wiki", "List:wiki", "Tagging:wiki",
+        "Read:geozone", "Write:geozone", "List:geozone", "Tagging:geozone"
       ]
     },
     {
