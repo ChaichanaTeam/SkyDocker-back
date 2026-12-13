@@ -31,6 +31,11 @@ def custom_model(**overrides) -> dict[str, Any]:
     return model
 
 
+def catalog_model(**overrides) -> dict[str, Any]:
+    """Body a moderator adds to the catalog: a model surely not there yet, with its operational category."""
+    return custom_model(**{"category": "open", **overrides})
+
+
 def drone_body(model_id: Optional[int] = None, **overrides) -> dict[str, Any]:
     """Body of an unmodified c1 drone; without model_id the drone gets a custom model."""
     body: dict[str, Any] = {"serial_number": random_serial(), "category": "c1"}
@@ -75,6 +80,10 @@ def seed_models(client: Client, get_endpoint_link: EndpointCreator) -> Response:
 
 def _moderator_auth(token: Optional[str]) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"} if token is not None else {}
+
+
+def create_model(client: Client, token: Optional[str], get_endpoint_link: EndpointCreator, body: dict[str, Any]) -> Response:
+    return client.post(get_endpoint_link("live", "drone-models/"), headers=_moderator_auth(token), json=body)
 
 
 def unverified_models(client: Client, token: Optional[str], get_endpoint_link: EndpointCreator) -> Response:
