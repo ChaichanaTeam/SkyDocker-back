@@ -20,6 +20,19 @@ GET_CATALOG = {
     "response_model": list[DroneModelRead],
 }
 
+MODERATOR_CATALOG = {
+    "summary": "List the drone model catalog for moderators",
+    "description": "The same catalog as GET /drone-models/, for the moderator dashboard: "
+                    "to manage models and their photos and to pick a model to replace a typed-in one with.\n\n"
+                    + MODERATOR_AUTH,
+    "response_description": "Drone models",
+    "response_model": list[DroneModelRead],
+    "responses": {
+        200: { "description": "Catalog models, sorted by manufacturer and model name" },
+        401: MODERATOR_401
+    }
+}
+
 CREATE = {
     "summary": "Add a drone model to the catalog",
     "description": "For a model no pilot typed in yet: every value comes from the official specification "

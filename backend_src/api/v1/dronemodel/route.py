@@ -15,6 +15,11 @@ async def get_catalog(pilot: CurrentPilot, db: AsyncDBDep):
     return await service.get_catalog(db)
 
 
+@router.get("/catalog", **docs.MODERATOR_CATALOG)
+async def get_moderator_catalog(moderator: CurrentModerator, db: AsyncDBDep):
+    return await service.get_catalog(db)
+
+
 @router.post("/", status_code=status.HTTP_201_CREATED, **docs.CREATE)
 async def create(data: DroneModelCreate, moderator: CurrentModerator, db: AsyncDBDep):
     return await service.create(data, db)
