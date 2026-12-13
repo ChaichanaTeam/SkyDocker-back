@@ -3,6 +3,7 @@ from typing import Any, Optional
 from httpx import Response, Client
 
 from tests.types import UserInfo, EndpointCreator
+from tests.utils import images
 
 
 def _auth(user: Optional[UserInfo]) -> dict[str, str]:
@@ -86,10 +87,10 @@ def create_model(client: Client, token: Optional[str], get_endpoint_link: Endpoi
     return client.post(get_endpoint_link("live", "drone-models/"), headers=_moderator_auth(token), json=body)
 
 
-# Smallest heads the backend recognises by signature, the rest of a file is not parsed
-JPEG_PHOTO = b"\xff\xd8\xff\xe0" + b"\x00" * 64
-PNG_PHOTO = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
-WEBP_PHOTO = b"RIFF\x50\x00\x00\x00WEBPVP8 " + b"\x00" * 64
+# Real images: the backend decodes every photo and stores a 512x512 WebP
+JPEG_PHOTO = images.photo("JPEG")
+PNG_PHOTO = images.photo("PNG", color=images.BLUE)
+WEBP_PHOTO = images.photo("WEBP")
 
 
 def set_model_photo(

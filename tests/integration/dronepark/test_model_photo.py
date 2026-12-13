@@ -5,6 +5,7 @@ import pytest
 from httpx import Client
 
 from tests.types import EndpointCreator, UserInfo
+from tests.utils import images
 from tests.utils.behavioural.dronepark_behaviour import (
     JPEG_PHOTO, PNG_PHOTO, WEBP_PHOTO,
     add_drone, catalog_model, create_model, delete_drone, delete_model, delete_model_photo, drone_body, drone_models,
@@ -30,28 +31,24 @@ def test_new_model_has_no_photo(model: dict):
     assert model["photo_url"] is None, f"A model without a photo must have no photo_url: {model}"
 
 
-PHOTOS = {
-    "jpeg": (JPEG_PHOTO, "image/jpeg", ".jpg"),
-    "png": (PNG_PHOTO, "image/png", ".png"),
-    "webp": (WEBP_PHOTO, "image/webp", ".webp"),
-}
+PHOTOS = {"jpeg": JPEG_PHOTO, "png": PNG_PHOTO, "webp": WEBP_PHOTO}
 
 
-@pytest.mark.parametrize("photo, content_type, ext", PHOTOS.values(), ids=PHOTOS.keys())
+@pytest.mark.parametrize("photo", PHOTOS.values(), ids=PHOTOS.keys())
 def test_set_photo(
-    client: Client, drone_owner: UserInfo, moderator: str, get_endpoint_link: EndpointCreator, model: dict,
-    photo: bytes, content_type: str, ext: str,
+    client: Client, drone_owner: UserInfo, moderator: str, get_endpoint_link: EndpointCreator, model: dict, photo: bytes,
 ):
     r = set_model_photo(client, moderator, get_endpoint_link, model["id"], photo)
     assert r.status_code == 200, f"Photo was not stored: {r.text}"
     url = r.json()["photo_url"]
-    assert url and url.endswith(ext), f"photo_url must point to the {ext} photo: {r.text}"
+    assert url and url.endswith(".webp"), f"Every photo must be stored as WebP: {r.text}"
     assert "X-Amz-" not in url, f"The photo must be served directly, not by a presigned link: {url}"
 
     served = _public(url)
     assert served.status_code == 200, f"The photo must be readable without credentials: {served.status_code}"
-    assert served.content == photo, "The photo must be stored as uploaded"
-    assert served.headers.get("content-type") == content_type, f"Wrong type: {served.headers}"
+    assert served.headers.get("content-type") == "image/webp", f"Wrong type: {served.headers}"
+    stored = images.read(served.content)
+    assert (stored.format, stored.size) == ("WEBP", (512, 512)), f"The photo must be a 512x512 WebP: {stored.format} {stored.size}"
     assert "immutable" in served.headers.get("cache-control", ""), f"The photo must be cacheable forever: {served.headers}"
 
     listed = next(m for m in drone_models(client, drone_owner, get_endpoint_link).json() if m["id"] == model["id"])
@@ -65,7 +62,8 @@ def test_replace_photo(client: Client, moderator: str, get_endpoint_link: Endpoi
     second = r.json()["photo_url"]
 
     assert second != first, "A new photo must get a new address, the old one may be cached"
-    assert _public(second).content == PNG_PHOTO, "The new photo must be served"
+    red, green, blue, *_ = images.read(_public(second).content).convert("RGB").getpixel((256, 256))
+    assert blue > 150 and red < 100, f"The new, blue photo must be served: {(red, green, blue)}"
     assert _public(first).status_code == 404, "The replaced photo must be removed from the storage"
 
 
@@ -84,17 +82,23 @@ def test_pilot_drone_shows_photo(
 
 
 INVALID_PHOTOS = {
-    "text": {"photo": b"not an image at all"},
-    "pdf": {"photo": b"%PDF-1.7 " + b"\x00" * 64},
-    "empty": {"photo": b""},
-    "wrong field": {"photo": JPEG_PHOTO, "field": "file"},
+    "text": ({"photo": b"not an image at all"}, "drone_model.unsupported_photo"),
+    "pdf": ({"photo": b"%PDF-1.7 " + b"\x00" * 64}, "drone_model.unsupported_photo"),
+    "empty": ({"photo": b""}, "drone_model.unsupported_photo"),
+    "wrong field": ({"photo": JPEG_PHOTO, "field": "file"}, "drone_model.photo_missing"),
+    "damaged": ({"photo": images.broken_photo()}, "drone_model.unreadable_photo"),
+    "under 256 px": ({"photo": images.photo("PNG", (255, 200))}, "drone_model.photo_too_small"),
+    "over 40 megapixels": ({"photo": images.huge_photo()}, "drone_model.photo_too_large"),
 }
 
 
-@pytest.mark.parametrize("upload", INVALID_PHOTOS.values(), ids=INVALID_PHOTOS.keys())
-def test_invalid_photo(client: Client, moderator: str, get_endpoint_link: EndpointCreator, model: dict, upload: dict):
+@pytest.mark.parametrize("upload, error", INVALID_PHOTOS.values(), ids=INVALID_PHOTOS.keys())
+def test_invalid_photo(
+    client: Client, moderator: str, get_endpoint_link: EndpointCreator, model: dict, upload: dict, error: str,
+):
     r = set_model_photo(client, moderator, get_endpoint_link, model["id"], **upload)
-    assert r.status_code == 422, f"Only a JPEG, PNG or WebP photo in the photo field is accepted: {r.text}"
+    assert r.status_code == 422, f"The photo must be refused: {r.text}"
+    assert r.json()["detail"][0]["type"] == error, f"Wrong reason: {r.text}"
 
 
 def test_photo_too_large(client: Client, moderator: str, get_endpoint_link: EndpointCreator, model: dict):
