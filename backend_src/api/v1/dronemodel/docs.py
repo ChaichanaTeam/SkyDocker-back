@@ -76,7 +76,7 @@ SET_PHOTO = {
 
 DELETE_PHOTO = {
     "summary": "Remove the photo of a catalog drone model",
-    "description": "The model is left without a photo, `photo_url` becomes null. "
+    "description": "The model is left without a photo, `photo_url` points to the generic drone photo. "
                     "Succeeds when the model has no photo already.\n\n" + MODERATOR_AUTH,
     "responses": {
         204: { "description": "The model has no photo now" },

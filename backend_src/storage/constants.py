@@ -4,6 +4,8 @@ ORGANIZER_BUCKET = "organizer"
 GEOZONE_BUCKET = "geozone"
 # Drone model photos, public read, served by URL without signing
 CATALOG_BUCKET = "catalog"
+# Shown for every model without its own photo, uploaded by storage-init from data/photo/
+GENERIC_PHOTO_KEY = "defaults/generic.webp"
 
 PRESIGNED_TTL_SECONDS = 5 * 60
 MAX_DOCUMENT_SIZE = 10 * 1024 * 1024
