@@ -44,3 +44,11 @@ def activity_key(country_tag: str, state_id: str) -> str:
 
 def activity_manifest_key(country_tag: str) -> str:
     return f"{activity_prefix(country_tag)}manifest.json"
+
+def model_photo_prefix(model_id: int) -> str:
+    return f"models/{model_id}/"
+
+
+def model_photo_key(model_id: int, ext: str) -> str:
+    # A new key for every photo, an object is never overwritten and caches forever
+    return f"{model_photo_prefix(model_id)}{uuid4().hex}.{ext}"

@@ -25,6 +25,11 @@ def _client(endpoint_url: str | None):
     )
 
 
+def public_url(bucket: str, key: str) -> str:
+    """Address of an object in a public bucket, read without signing."""
+    return f"{(Settings.STORAGE_PUBLIC_URL or '').rstrip('/')}/{bucket}/{key}"
+
+
 @dataclass(frozen=True)
 class StoredObject:
     key: str
