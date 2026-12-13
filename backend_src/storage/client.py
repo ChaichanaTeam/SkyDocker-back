@@ -44,9 +44,12 @@ class Storage:
         self._signer = signer
 
     async def put_object(
-        self, bucket: str, key: str, body: bytes, content_type: str, content_encoding: Optional[str] = None,
+        self, bucket: str, key: str, body: bytes, content_type: str,
+        content_encoding: Optional[str] = None, cache_control: Optional[str] = None,
     ) -> None:
         extra = {"ContentEncoding": content_encoding} if content_encoding else {}
+        if cache_control:
+            extra["CacheControl"] = cache_control
         await self._s3.put_object(Bucket=bucket, Key=key, Body=body, ContentType=content_type, **extra)
 
     async def get_object(self, bucket: str, key: str) -> bytes:

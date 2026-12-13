@@ -1,12 +1,20 @@
 from contextlib import asynccontextmanager
-from typing import AsyncIterator
+from typing import Any, AsyncIterator
 
-from backend_src.api.exceptions import APIExceptions
+from fastapi import Request
+from loguru import logger
+from starlette.datastructures import UploadFile as StarletteUploadFile
+
+from backend_src.api.exceptions import APIExceptions, EntityError
 from backend_src.api.v1.verification.schema import ReviewHolder
 from backend_src.cache import AsyncRedisSession, REVIEW_LOCK_TTL_SECONDS, acquire_review_lock, release_review_lock
 from backend_src.db import AsyncDBSession, Queries
 from backend_src.dronepark import class_mass_conflict, model_key, take_off_mass
 from backend_src.models import AfdModerator, Drone, Model
+from backend_src.storage import (
+    CATALOG_BUCKET, MAX_PHOTO_SIZE, MULTIPART_OVERHEAD, PHOTO_CACHE_CONTROL, DocumentTooLarge, Storage, UnsupportedDocument,
+    check_photo_size, detect_photo_format, model_photo_key,
+)
 from .schema import (
     ClassConflict, DroneModelCreate, ModelCorrection, ModelDroneRead, ModelReplacement, ModelReview, UnverifiedModelRead,
 )
@@ -44,6 +52,79 @@ async def create(data: DroneModelCreate, db: AsyncDBSession) -> Model:
     await db.commit()
 
     return await Queries.Model.get_by_id(model_id, db) # type: ignore[return-value]
+
+
+def _photo_error(msg: str, type: str, input: Any) -> EntityError:
+    return {
+        "type": f"drone_model.{type}",
+        "loc": ["body", "photo"],
+        "msg": msg,
+        "input": input,
+    }
+
+
+async def set_photo(model_id: int, request: Request, db: AsyncDBSession, storage: Storage) -> Model:
+    """Stores the photo under a new key, then points the model to it and removes the previous one."""
+    # The body is not touched until the model is known to be in the catalog
+    model = await _catalog_model(model_id, db)
+
+    # A chunked body has no length to trust, the limit is enforced before reading it
+    limit = MAX_PHOTO_SIZE + MULTIPART_OVERHEAD
+    if int(request.headers.get("content-length") or limit + 1) > limit:
+        raise APIExceptions.content_too_large(f"Photo is larger than {MAX_PHOTO_SIZE // (1024 * 1024)} MB")
+
+    async with request.form(max_files=1, max_fields=1) as form:
+        upload = form.get("photo")
+        if not isinstance(upload, StarletteUploadFile):
+            raise APIExceptions.unprocessable([_photo_error("Pass one photo file in the photo field", "photo_missing", None)])
+
+        try:
+            check_photo_size(upload)
+        except DocumentTooLarge as e:
+            raise APIExceptions.content_too_large(str(e))
+
+        try:
+            photo_format = await detect_photo_format(upload)
+        except UnsupportedDocument as e:
+            raise APIExceptions.unprocessable([_photo_error(str(e), "unsupported_photo", upload.filename)])
+
+        body = await upload.read()
+
+    key = model_photo_key(model_id, photo_format.ext)
+    await storage.put_object(CATALOG_BUCKET, key, body, photo_format.content_type, cache_control=PHOTO_CACHE_CONTROL)
+
+    previous = model.photo_path
+    model.photo_path = key
+    try:
+        await db.commit()
+    except Exception:
+        await db.rollback()
+        await _drop_photo(storage, key)
+        raise
+
+    if previous is not None:
+        await _drop_photo(storage, previous)
+
+    return await Queries.Model.get_by_id(model_id, db) # type: ignore[return-value]
+
+
+async def _catalog_model(model_id: int, db: AsyncDBSession) -> Model:
+    model = await Queries.Model.get_by_id(model_id, db)
+    if model is None:
+        raise APIExceptions.not_found("Drone model not found")
+
+    if not model.is_model_verified:
+        raise APIExceptions.conflict("Only a catalog model has a photo, approve the model first")
+
+    return model
+
+
+async def _drop_photo(storage: Storage, key: str) -> None:
+    """Removes a photo no model points to, a leftover object is better than a failed request."""
+    try:
+        await storage.delete_objects(CATALOG_BUCKET, [key])
+    except Exception as e:
+        logger.warning(f"Drone model photo {key} was not deleted from the storage: {e}")
 
 
 async def list_unverified(db: AsyncDBSession) -> list[UnverifiedModelRead]:

@@ -1,7 +1,7 @@
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Request, status
 from redis_fastapi import AsyncRedisDep
 
-from backend_src.api.dependencies import AsyncDBDep, CurrentModerator, CurrentPilot
+from backend_src.api.dependencies import AsyncDBDep, CurrentModerator, CurrentPilot, StorageDep
 from .schema import DroneModelCreate, ModelCorrection, ModelReplacement
 from . import docs
 from . import service
@@ -33,6 +33,12 @@ async def approve(model_id: int, correction: ModelCorrection, moderator: Current
 @router.post("/{model_id}/replace", **docs.REPLACE)
 async def replace(model_id: int, replacement: ModelReplacement, moderator: CurrentModerator, db: AsyncDBDep, redis: AsyncRedisDep):
     return await service.replace(model_id, replacement, moderator, db, redis)
+
+
+# The photo is read from the request by hand: a declared File() is parsed before auth
+@router.put("/{model_id}/photo", **docs.SET_PHOTO)
+async def set_photo(model_id: int, request: Request, moderator: CurrentModerator, db: AsyncDBDep, storage: StorageDep):
+    return await service.set_photo(model_id, request, db, storage)
 
 
 @router.delete("/{model_id}", **docs.DELETE)
