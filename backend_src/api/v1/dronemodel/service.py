@@ -2,6 +2,7 @@ from contextlib import asynccontextmanager
 from typing import Any, AsyncIterator
 
 from fastapi import Request
+from fastapi.concurrency import run_in_threadpool
 from loguru import logger
 from starlette.datastructures import UploadFile as StarletteUploadFile
 
@@ -11,6 +12,7 @@ from backend_src.cache import AsyncRedisSession, REVIEW_LOCK_TTL_SECONDS, acquir
 from backend_src.db import AsyncDBSession, Queries
 from backend_src.dronepark import class_mass_conflict, model_key, take_off_mass
 from backend_src.models import AfdModerator, Drone, Model
+from backend_src.photo import PhotoError, PhotoTooLarge, PhotoTooSmall, UnreadablePhoto, compress_photo
 from backend_src.storage import (
     CATALOG_BUCKET, MAX_PHOTO_SIZE, MULTIPART_OVERHEAD, PHOTO_CACHE_CONTROL, DocumentTooLarge, Storage, UnsupportedDocument,
     check_photo_size, detect_photo_format, model_photo_key,
@@ -54,6 +56,13 @@ async def create(data: DroneModelCreate, db: AsyncDBSession) -> Model:
     return await Queries.Model.get_by_id(model_id, db) # type: ignore[return-value]
 
 
+_PHOTO_ERROR_TYPES: dict[type[PhotoError], str] = {
+    UnreadablePhoto: "unreadable_photo",
+    PhotoTooSmall: "photo_too_small",
+    PhotoTooLarge: "photo_too_large",
+}
+
+
 def _photo_error(msg: str, type: str, input: Any) -> EntityError:
     return {
         "type": f"drone_model.{type}",
@@ -64,7 +73,7 @@ def _photo_error(msg: str, type: str, input: Any) -> EntityError:
 
 
 async def set_photo(model_id: int, request: Request, db: AsyncDBSession, storage: Storage) -> Model:
-    """Stores the photo under a new key, then points the model to it and removes the previous one."""
+    """Stores the photo as a WebP square under a new key, then points the model to it and removes the previous one."""
     # The body is not touched until the model is known to be in the catalog
     model = await _catalog_model(model_id, db)
 
@@ -83,15 +92,23 @@ async def set_photo(model_id: int, request: Request, db: AsyncDBSession, storage
         except DocumentTooLarge as e:
             raise APIExceptions.content_too_large(str(e))
 
+        # The signature check stays: it is cheap and keeps other files away from the decoder
         try:
-            photo_format = await detect_photo_format(upload)
+            await detect_photo_format(upload)
         except UnsupportedDocument as e:
             raise APIExceptions.unprocessable([_photo_error(str(e), "unsupported_photo", upload.filename)])
 
+        filename = upload.filename
         body = await upload.read()
 
-    key = model_photo_key(model_id, photo_format.ext)
-    await storage.put_object(CATALOG_BUCKET, key, body, photo_format.content_type, cache_control=PHOTO_CACHE_CONTROL)
+    # Decoding and encoding hold the CPU, the event loop must not wait for it
+    try:
+        body = await run_in_threadpool(compress_photo, body)
+    except PhotoError as e:
+        raise APIExceptions.unprocessable([_photo_error(str(e), _PHOTO_ERROR_TYPES[type(e)], filename)])
+
+    key = model_photo_key(model_id, "webp")
+    await storage.put_object(CATALOG_BUCKET, key, body, "image/webp", cache_control=PHOTO_CACHE_CONTROL)
 
     previous = model.photo_path
     model.photo_path = key

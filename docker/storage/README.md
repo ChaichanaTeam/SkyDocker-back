@@ -18,7 +18,7 @@ wiki/                                           public read
 geozone/                                        private, read by presigned URLs
   geometry/{country}/... activity/{country}/...
 catalog/                                        public read, no encryption
-  models/{model_id}/{uuid}.{ext}
+  models/{model_id}/{uuid}.webp
 ```
 
 - `verification` - documents of a `verification_request`, visible only to the moderator who reviews it.
@@ -57,7 +57,8 @@ Which prefix a user may touch (`requests/{id}` for the assigned moderator, `pilo
   A CDN can be put in front of `STORAGE_PUBLIC_URL` without code changes
 - Keys are random and never overwritten, objects are stored with `Cache-Control: public, max-age=31536000, immutable`.
   A new photo gets a new key, the old object is deleted after the database points to the new one
-- Uploads: moderator only, up to 5 MB, JPEG, PNG or WebP detected by file signature, stored as uploaded
+- Uploads: moderator only, up to 5 MB, JPEG, PNG or WebP detected by file signature, from 256 px on the longer side to 40 megapixels.
+  Stored as a 512x512 lossy WebP (`backend_src/photo`): fitted whole on a transparent square, EXIF orientation applied, metadata dropped
 - Existing deployments: rebuild and restart `storage` (new `s3.json` rights), rerun `storage-init` (creates the bucket),
   then `alembic upgrade head`
 

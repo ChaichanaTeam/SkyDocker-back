@@ -38,9 +38,13 @@ CREATE = {
 
 SET_PHOTO = {
     "summary": "Set the photo of a catalog drone model",
-    "description": "Adds the photo or replaces the current one. The photo is stored as uploaded and served directly, "
-                    "without signing, at `photo_url`; a new photo gets a new address, so clients and a CDN may cache it forever.\n\n"
-                    "One multipart field `photo`: JPEG, PNG or WebP up to 5 MB, the type is detected by content, not by name.\n\n"
+    "description": "Adds the photo or replaces the current one. The photo is converted to a 512x512 WebP: "
+                    "turned by its EXIF orientation, scaled to fit whole and centred on a transparent square, "
+                    "only the first frame of an animation, no EXIF, GPS or ICC metadata. "
+                    "It is served directly, without signing, at `photo_url`; a new photo gets a new address, "
+                    "so clients and a CDN may cache it forever.\n\n"
+                    "One multipart field `photo`: JPEG, PNG or WebP up to 5 MB, at least 256 px on the longer side "
+                    "and at most 40 megapixels; the type is detected by content, not by name.\n\n"
                     + MODERATOR_AUTH,
     "response_model": DroneModelRead,
     "openapi_extra": {
@@ -65,7 +69,8 @@ SET_PHOTO = {
         404: { "description": "Drone model not found" },
         409: { "description": "The model is not in the catalog yet, approve it first" },
         413: { "description": "The photo is larger than 5 MB" },
-        422: { "description": "No `photo` file, or not a JPEG, PNG or WebP" }
+        422: { "description": "No `photo` file, not a JPEG, PNG or WebP, a damaged file (`drone_model.unreadable_photo`), "
+                              "smaller than 256 px (`drone_model.photo_too_small`) or over 40 megapixels (`drone_model.photo_too_large`)" }
     }
 }
 
