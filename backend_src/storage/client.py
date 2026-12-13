@@ -25,6 +25,11 @@ def _client(endpoint_url: str | None):
     )
 
 
+def public_url(bucket: str, key: str) -> str:
+    """Address of an object in a public bucket, read without signing."""
+    return f"{(Settings.STORAGE_PUBLIC_URL or '').rstrip('/')}/{bucket}/{key}"
+
+
 @dataclass(frozen=True)
 class StoredObject:
     key: str
@@ -39,9 +44,12 @@ class Storage:
         self._signer = signer
 
     async def put_object(
-        self, bucket: str, key: str, body: bytes, content_type: str, content_encoding: Optional[str] = None,
+        self, bucket: str, key: str, body: bytes, content_type: str,
+        content_encoding: Optional[str] = None, cache_control: Optional[str] = None,
     ) -> None:
         extra = {"ContentEncoding": content_encoding} if content_encoding else {}
+        if cache_control:
+            extra["CacheControl"] = cache_control
         await self._s3.put_object(Bucket=bucket, Key=key, Body=body, ContentType=content_type, **extra)
 
     async def get_object(self, bucket: str, key: str) -> bytes:

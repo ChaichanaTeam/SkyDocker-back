@@ -4,9 +4,15 @@ from typing import Optional
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from backend_src.api.v1.pilot.schema import DroneModelRead
+from backend_src.api.v1.pilot.schema import CustomDroneModel, DroneModelRead
 from backend_src.dronepark import MAX_TAKE_OFF_MASS_G
 from backend_src.models import Drone, DroneCategory, OperationalCategory
+
+
+def _known_category(category: Optional[OperationalCategory]) -> Optional[OperationalCategory]:
+    if category is OperationalCategory.UNKNOWN:
+        raise ValueError("Unknown operational category")
+    return category
 
 
 class ModelDroneRead(BaseModel):
@@ -53,12 +59,15 @@ class ModelCorrection(BaseModel):
     max_height: Optional[int] = Field(None, gt=0, description="Metres")
     max_range: Optional[int] = Field(None, gt=0, description="Metres")
 
-    @field_validator("category")
-    @classmethod
-    def validate_category(cls, category: Optional[OperationalCategory]) -> Optional[OperationalCategory]:
-        if category is OperationalCategory.UNKNOWN:
-            raise ValueError("Unknown operational category")
-        return category
+    validate_category = field_validator("category")(_known_category)
+
+
+class DroneModelCreate(CustomDroneModel):
+    """A model the moderator puts straight into the catalog, every value from its official specification."""
+
+    category: OperationalCategory
+
+    validate_category = field_validator("category")(_known_category)
 
 
 class ModelReplacement(BaseModel):

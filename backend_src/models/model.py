@@ -80,6 +80,9 @@ class Model(Base):
     max_height: Mapped[int]                 = mapped_column(Integer, nullable=False)
     max_range: Mapped[int]                  = mapped_column(Integer, nullable=False)
 
+    # Key in the catalog bucket without the bucket name
+    photo_path: Mapped[Optional[str]]       = mapped_column(VARCHAR(255))
+
 
 class AfdModerator(Base):
     __tablename__ = "afd_moderator"

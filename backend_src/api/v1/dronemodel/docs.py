@@ -20,6 +20,85 @@ GET_CATALOG = {
     "response_model": list[DroneModelRead],
 }
 
+MODERATOR_CATALOG = {
+    "summary": "List the drone model catalog for moderators",
+    "description": "The same catalog as GET /drone-models/, for the moderator dashboard: "
+                    "to manage models and their photos and to pick a model to replace a typed-in one with.\n\n"
+                    + MODERATOR_AUTH,
+    "response_description": "Drone models",
+    "response_model": list[DroneModelRead],
+    "responses": {
+        200: { "description": "Catalog models, sorted by manufacturer and model name" },
+        401: MODERATOR_401
+    }
+}
+
+CREATE = {
+    "summary": "Add a drone model to the catalog",
+    "description": "For a model no pilot typed in yet: every value comes from the official specification "
+                    "and the model goes straight into the catalog. A model pilots already typed in is approved instead.\n\n"
+                    + MODERATOR_AUTH,
+    "response_model": DroneModelRead,
+    "responses": {
+        201: { "description": "Model added to the catalog" },
+        401: MODERATOR_401,
+        409: { "description": "The model is in the catalog already (`detail.model_id`), or pilots typed it in "
+                              "and it waits for review (`detail.unverified_model_ids`): approve one of them "
+                              "and replace the others with it. Names are compared ignoring case, spaces, dashes and underscores" },
+        422: { "description": "Missing or invalid values, `unknown` category" }
+    }
+}
+
+SET_PHOTO = {
+    "summary": "Set the photo of a catalog drone model",
+    "description": "Adds the photo or replaces the current one. The photo is converted to a 512x512 WebP: "
+                    "turned by its EXIF orientation, scaled to fit whole and centred on a transparent square, "
+                    "only the first frame of an animation, no EXIF, GPS or ICC metadata. "
+                    "It is served directly, without signing, at `photo_url`; a new photo gets a new address, "
+                    "so clients and a CDN may cache it forever.\n\n"
+                    "One multipart field `photo`: JPEG, PNG or WebP up to 5 MB, at least 256 px on the longer side "
+                    "and at most 40 megapixels; the type is detected by content, not by name.\n\n"
+                    + MODERATOR_AUTH,
+    "response_model": DroneModelRead,
+    "openapi_extra": {
+        "requestBody": {
+            "required": True,
+            "content": {
+                "multipart/form-data": {
+                    "schema": {
+                        "type": "object",
+                        "required": ["photo"],
+                        "properties": {
+                            "photo": { "type": "string", "format": "binary", "description": "JPEG, PNG or WebP up to 5 MB" },
+                        },
+                    }
+                }
+            },
+        }
+    },
+    "responses": {
+        200: { "description": "Photo stored, `photo_url` points to it" },
+        401: MODERATOR_401,
+        404: { "description": "Drone model not found" },
+        409: { "description": "The model is not in the catalog yet, approve it first" },
+        413: { "description": "The photo is larger than 5 MB" },
+        422: { "description": "No `photo` file, not a JPEG, PNG or WebP, a damaged file (`drone_model.unreadable_photo`), "
+                              "smaller than 256 px (`drone_model.photo_too_small`) or over 40 megapixels (`drone_model.photo_too_large`)" }
+    }
+}
+
+DELETE_PHOTO = {
+    "summary": "Remove the photo of a catalog drone model",
+    "description": "The model is left without a photo, `photo_url` points to the generic drone photo. "
+                    "Succeeds when the model has no photo already.\n\n" + MODERATOR_AUTH,
+    "responses": {
+        204: { "description": "The model has no photo now" },
+        401: MODERATOR_401,
+        404: { "description": "Drone model not found" },
+        409: { "description": "The model is not in the catalog yet" }
+    }
+}
+
 LIST_UNVERIFIED = {
     "summary": "List drone models pilots typed in",
     "description": "Models added with `custom_model` that are not in the catalog yet, the oldest first, "
@@ -68,7 +147,7 @@ REPLACE = {
 
 DELETE = {
     "summary": "Delete a drone model",
-    "description": "Removes the model, verified or not, together with its drones that pilots already deleted, "
+    "description": "Removes the model, verified or not, together with its photo and its drones that pilots already deleted, "
                     "when no drone in a drone park and no check-in or mission uses it.\n\n" + MODERATOR_AUTH,
     "responses": {
         200: { "description": "Drone model deleted" },

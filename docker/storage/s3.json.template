@@ -12,12 +12,13 @@
         "Read:verification", "Write:verification", "List:verification", "Tagging:verification",
         "Read:organizer", "Write:organizer", "List:organizer", "Tagging:organizer",
         "Read:wiki", "Write:wiki", "List:wiki", "Tagging:wiki",
-        "Read:geozone", "Write:geozone", "List:geozone", "Tagging:geozone"
+        "Read:geozone", "Write:geozone", "List:geozone", "Tagging:geozone",
+        "Read:catalog", "Write:catalog", "List:catalog", "Tagging:catalog"
       ]
     },
     {
       "name": "anonymous",
-      "actions": ["Read:wiki"]
+      "actions": ["Read:wiki", "Read:catalog"]
     }
   ]
 }

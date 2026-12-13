@@ -4,15 +4,22 @@ import pytest
 from httpx import Client, Response
 
 from tests.types import EndpointCreator, UserInfo
-from tests.utils.behavioural.dronepark_behaviour import approve_model, delete_model, replace_model, unverified_models
+from tests.utils.behavioural.dronepark_behaviour import (
+    approve_model, catalog_model, create_model, delete_model, delete_model_photo, moderator_catalog, replace_model,
+    set_model_photo, unverified_models,
+)
 
 
 # The model ids do not matter, the token is checked before the model is looked up
 MODERATION_CALLS: dict[str, Callable[[Client, Optional[str], EndpointCreator], Response]] = {
+    "catalog": lambda client, token, link: moderator_catalog(client, token, link),
+    "create": lambda client, token, link: create_model(client, token, link, catalog_model()),
     "unverified": lambda client, token, link: unverified_models(client, token, link),
     "approve": lambda client, token, link: approve_model(client, token, link, 1, {}),
     "replace": lambda client, token, link: replace_model(client, token, link, 1, 1),
     "delete": lambda client, token, link: delete_model(client, token, link, 1),
+    "set photo": lambda client, token, link: set_model_photo(client, token, link, 1),
+    "delete photo": lambda client, token, link: delete_model_photo(client, token, link, 1),
 }
 
 

@@ -12,7 +12,7 @@ s3() {
         --user "${STORAGE_ADMIN_KEY}:${STORAGE_ADMIN_SECRET}" "$@"
 }
 
-for bucket in verification organizer wiki geozone; do
+for bucket in verification organizer wiki geozone catalog; do
     if s3 -o /dev/null -I "${S3}/${bucket}"; then
         echo "Bucket ${bucket} exists"
     else
@@ -20,6 +20,12 @@ for bucket in verification organizer wiki geozone; do
         echo "Bucket ${bucket} created"
     fi
 done
+
+# The key is fixed, so the photo is overwritten on every run and cached for a day only
+s3 -o /dev/null -X PUT -T /seed/photo/generic.webp \
+    -H "Content-Type: image/webp" -H "Cache-Control: public, max-age=86400" \
+    "${S3}/catalog/defaults/generic.webp"
+echo "Generic drone photo uploaded to catalog"
 
 for bucket in verification organizer; do
     s3 -o /dev/null -X PUT "${S3}/${bucket}?encryption" -d "${ENCRYPTION}"

@@ -3,6 +3,7 @@ from typing import Any, Optional
 from httpx import Response, Client
 
 from tests.types import UserInfo, EndpointCreator
+from tests.utils import images
 
 
 def _auth(user: Optional[UserInfo]) -> dict[str, str]:
@@ -29,6 +30,11 @@ def custom_model(**overrides) -> dict[str, Any]:
     model.update(overrides)
 
     return model
+
+
+def catalog_model(**overrides) -> dict[str, Any]:
+    """Body a moderator adds to the catalog: a model surely not there yet, with its operational category."""
+    return custom_model(**{"category": "open", **overrides})
 
 
 def drone_body(model_id: Optional[int] = None, **overrides) -> dict[str, Any]:
@@ -75,6 +81,35 @@ def seed_models(client: Client, get_endpoint_link: EndpointCreator) -> Response:
 
 def _moderator_auth(token: Optional[str]) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"} if token is not None else {}
+
+
+def moderator_catalog(client: Client, token: Optional[str], get_endpoint_link: EndpointCreator) -> Response:
+    return client.get(get_endpoint_link("live", "drone-models/catalog"), headers=_moderator_auth(token))
+
+
+def create_model(client: Client, token: Optional[str], get_endpoint_link: EndpointCreator, body: dict[str, Any]) -> Response:
+    return client.post(get_endpoint_link("live", "drone-models/"), headers=_moderator_auth(token), json=body)
+
+
+# Real images: the backend decodes every photo and stores a 512x512 WebP
+JPEG_PHOTO = images.photo("JPEG")
+PNG_PHOTO = images.photo("PNG", color=images.BLUE)
+WEBP_PHOTO = images.photo("WEBP")
+
+
+def set_model_photo(
+    client: Client, token: Optional[str], get_endpoint_link: EndpointCreator, model_id: int,
+    photo: bytes = JPEG_PHOTO, field: str = "photo",
+) -> Response:
+    return client.put(
+        get_endpoint_link("live", f"drone-models/{model_id}/photo"),
+        headers=_moderator_auth(token),
+        files={field: ("photo.bin", photo, "application/octet-stream")},
+    )
+
+
+def delete_model_photo(client: Client, token: Optional[str], get_endpoint_link: EndpointCreator, model_id: int) -> Response:
+    return client.delete(get_endpoint_link("live", f"drone-models/{model_id}/photo"), headers=_moderator_auth(token))
 
 
 def unverified_models(client: Client, token: Optional[str], get_endpoint_link: EndpointCreator) -> Response:

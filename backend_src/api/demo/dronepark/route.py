@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Query
 
-from backend_src.api.dependencies import AsyncDBDep
+from backend_src.api.dependencies import AsyncDBDep, StorageDep
 from backend_src.api.shared_schemas import NormalizedEmailStr
 from . import service
 
@@ -9,8 +9,8 @@ router = APIRouter(prefix="/drone-park", tags=["drone-park"])
 
 
 @router.post("/models/seed")
-async def seed_models(db: AsyncDBDep):
-    return await service.seed_models(db)
+async def seed_models(db: AsyncDBDep, storage: StorageDep):
+    return await service.seed_models(db, storage)
 
 
 @router.post("/random")

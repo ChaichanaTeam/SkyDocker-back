@@ -1,5 +1,5 @@
 from __future__ import annotations
-from pydantic import BaseModel, EmailStr, Field, ConfigDict, model_validator
+from pydantic import BaseModel, EmailStr, Field, ConfigDict, computed_field, model_validator
 from typing import Any, Optional, Union
 from datetime import date, datetime
 
@@ -10,6 +10,7 @@ from backend_src.models.enum import (
 from backend_src.models.model import Checkin, Mission, VerificationRequest
 from backend_src.api.shared_schemas import FeatureProperties, StoredPhoneNumber
 from backend_src.dronepark import MAX_TAKE_OFF_MASS_G
+from backend_src.storage import CATALOG_BUCKET, GENERIC_PHOTO_KEY, public_url
 
 
 class PilotRead(BaseModel):
@@ -77,6 +78,13 @@ class DroneModelRead(BaseModel):
     mtom: int = Field(description="Maximum take-off mass in grams")
     max_height: int = Field(description="Metres")
     max_range: int = Field(description="Metres")
+
+    photo_path: Optional[str] = Field(None, exclude=True)
+
+    @computed_field(description="Public photo address, served without signing, the generic drone photo while the model has none")
+    @property
+    def photo_url(self) -> str:
+        return public_url(CATALOG_BUCKET, self.photo_path or GENERIC_PHOTO_KEY)
 
 
 class DroneRead(BaseModel):
