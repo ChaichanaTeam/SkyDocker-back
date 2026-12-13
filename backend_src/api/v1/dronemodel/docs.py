@@ -69,6 +69,18 @@ SET_PHOTO = {
     }
 }
 
+DELETE_PHOTO = {
+    "summary": "Remove the photo of a catalog drone model",
+    "description": "The model is left without a photo, `photo_url` becomes null. "
+                    "Succeeds when the model has no photo already.\n\n" + MODERATOR_AUTH,
+    "responses": {
+        204: { "description": "The model has no photo now" },
+        401: MODERATOR_401,
+        404: { "description": "Drone model not found" },
+        409: { "description": "The model is not in the catalog yet" }
+    }
+}
+
 LIST_UNVERIFIED = {
     "summary": "List drone models pilots typed in",
     "description": "Models added with `custom_model` that are not in the catalog yet, the oldest first, "
@@ -117,7 +129,7 @@ REPLACE = {
 
 DELETE = {
     "summary": "Delete a drone model",
-    "description": "Removes the model, verified or not, together with its drones that pilots already deleted, "
+    "description": "Removes the model, verified or not, together with its photo and its drones that pilots already deleted, "
                     "when no drone in a drone park and no check-in or mission uses it.\n\n" + MODERATOR_AUTH,
     "responses": {
         200: { "description": "Drone model deleted" },

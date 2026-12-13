@@ -41,6 +41,11 @@ async def set_photo(model_id: int, request: Request, moderator: CurrentModerator
     return await service.set_photo(model_id, request, db, storage)
 
 
+@router.delete("/{model_id}/photo", status_code=status.HTTP_204_NO_CONTENT, **docs.DELETE_PHOTO)
+async def delete_photo(model_id: int, moderator: CurrentModerator, db: AsyncDBDep, storage: StorageDep):
+    await service.delete_photo(model_id, db, storage)
+
+
 @router.delete("/{model_id}", **docs.DELETE)
-async def delete(model_id: int, moderator: CurrentModerator, db: AsyncDBDep):
-    return await service.delete(model_id, db)
+async def delete(model_id: int, moderator: CurrentModerator, db: AsyncDBDep, storage: StorageDep):
+    return await service.delete(model_id, db, storage)

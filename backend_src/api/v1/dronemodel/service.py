@@ -108,6 +108,18 @@ async def set_photo(model_id: int, request: Request, db: AsyncDBSession, storage
     return await Queries.Model.get_by_id(model_id, db) # type: ignore[return-value]
 
 
+async def delete_photo(model_id: int, db: AsyncDBSession, storage: Storage) -> None:
+    model = await _catalog_model(model_id, db)
+
+    previous = model.photo_path
+    if previous is None:
+        return
+
+    model.photo_path = None
+    await db.commit()
+    await _drop_photo(storage, previous)
+
+
 async def _catalog_model(model_id: int, db: AsyncDBSession) -> Model:
     model = await Queries.Model.get_by_id(model_id, db)
     if model is None:
@@ -209,14 +221,19 @@ async def _replace(model_id: int, replacement: ModelReplacement, db: AsyncDBSess
     return await _review(replacement.model_id, db, moved)
 
 
-async def delete(model_id: int, db: AsyncDBSession) -> dict[str, str]:
-    if await Queries.Model.get_by_id(model_id, db) is None:
+async def delete(model_id: int, db: AsyncDBSession, storage: Storage) -> dict[str, str]:
+    model = await Queries.Model.get_by_id(model_id, db)
+    if model is None:
         raise APIExceptions.not_found("Drone model not found")
+    photo_path = model.photo_path
 
     if not await Queries.Model.delete_unused(model_id, db):
         raise APIExceptions.conflict("A drone in a drone park or a check-in or mission uses the drone model")
 
     await db.commit()
+    if photo_path is not None:
+        await _drop_photo(storage, photo_path)
+
     return {"message": f"Drone model {model_id} deleted"}
 
 
