@@ -18,6 +18,25 @@ async def get_catalog(db: AsyncDBSession) -> list[Model]:
 
 async def create(data: DroneModelCreate, db: AsyncDBSession) -> Model:
     """Puts the model straight into the catalog, no pilot typed it in."""
+    key = model_key(data.manufacturer, data.model_name)
+    for listed in await Queries.Model.get_verified(db):
+        if model_key(listed.manufacturer, listed.model_name) == key:
+            raise APIExceptions.conflict({
+                "msg": f"{listed.manufacturer} {listed.model_name} is in the catalog already",
+                "model_id": listed.id,
+            })
+
+    typed_in = [
+        model.id for model in await Queries.Model.get_unverified(db)
+        if model_key(model.manufacturer, model.model_name) == key
+    ]
+    if typed_in:
+        raise APIExceptions.conflict({
+            "msg": f"Pilots typed in {data.manufacturer} {data.model_name} already, "
+                   "approve one of the models and replace the others with it",
+            "unverified_model_ids": typed_in,
+        })
+
     model = Model(**data.model_dump(), is_model_verified=True)
     db.add(model)
     await db.flush()

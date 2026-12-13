@@ -23,11 +23,15 @@ GET_CATALOG = {
 CREATE = {
     "summary": "Add a drone model to the catalog",
     "description": "For a model no pilot typed in yet: every value comes from the official specification "
-                    "and the model goes straight into the catalog.\n\n" + MODERATOR_AUTH,
+                    "and the model goes straight into the catalog. A model pilots already typed in is approved instead.\n\n"
+                    + MODERATOR_AUTH,
     "response_model": DroneModelRead,
     "responses": {
         201: { "description": "Model added to the catalog" },
         401: MODERATOR_401,
+        409: { "description": "The model is in the catalog already (`detail.model_id`), or pilots typed it in "
+                              "and it waits for review (`detail.unverified_model_ids`): approve one of them "
+                              "and replace the others with it. Names are compared ignoring case, spaces, dashes and underscores" },
         422: { "description": "Missing or invalid values, `unknown` category" }
     }
 }
