@@ -5,7 +5,8 @@ from httpx import Client, Response
 
 from tests.types import EndpointCreator, UserInfo
 from tests.utils.behavioural.dronepark_behaviour import (
-    approve_model, catalog_model, create_model, delete_model, replace_model, unverified_models,
+    approve_model, catalog_model, create_model, delete_model, delete_model_photo, replace_model, set_model_photo,
+    unverified_models,
 )
 
 
@@ -16,6 +17,8 @@ MODERATION_CALLS: dict[str, Callable[[Client, Optional[str], EndpointCreator], R
     "approve": lambda client, token, link: approve_model(client, token, link, 1, {}),
     "replace": lambda client, token, link: replace_model(client, token, link, 1, 1),
     "delete": lambda client, token, link: delete_model(client, token, link, 1),
+    "set photo": lambda client, token, link: set_model_photo(client, token, link, 1),
+    "delete photo": lambda client, token, link: delete_model_photo(client, token, link, 1),
 }
 
 

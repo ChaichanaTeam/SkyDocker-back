@@ -86,6 +86,27 @@ def create_model(client: Client, token: Optional[str], get_endpoint_link: Endpoi
     return client.post(get_endpoint_link("live", "drone-models/"), headers=_moderator_auth(token), json=body)
 
 
+# Smallest heads the backend recognises by signature, the rest of a file is not parsed
+JPEG_PHOTO = b"\xff\xd8\xff\xe0" + b"\x00" * 64
+PNG_PHOTO = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
+WEBP_PHOTO = b"RIFF\x50\x00\x00\x00WEBPVP8 " + b"\x00" * 64
+
+
+def set_model_photo(
+    client: Client, token: Optional[str], get_endpoint_link: EndpointCreator, model_id: int,
+    photo: bytes = JPEG_PHOTO, field: str = "photo",
+) -> Response:
+    return client.put(
+        get_endpoint_link("live", f"drone-models/{model_id}/photo"),
+        headers=_moderator_auth(token),
+        files={field: ("photo.bin", photo, "application/octet-stream")},
+    )
+
+
+def delete_model_photo(client: Client, token: Optional[str], get_endpoint_link: EndpointCreator, model_id: int) -> Response:
+    return client.delete(get_endpoint_link("live", f"drone-models/{model_id}/photo"), headers=_moderator_auth(token))
+
+
 def unverified_models(client: Client, token: Optional[str], get_endpoint_link: EndpointCreator) -> Response:
     return client.get(get_endpoint_link("live", "drone-models/unverified"), headers=_moderator_auth(token))
 
