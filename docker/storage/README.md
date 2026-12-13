@@ -4,7 +4,7 @@ Object storage for pilot documents, the wiki, geo-zone packages and drone model 
 documents are uploaded through the backend, downloads go through short-lived presigned URLs.
 
 - `storage` - SeaweedFS all-in-one (master, volume, filer, S3 gateway). Only the S3 port `8333` is meant to be reachable from outside
-- `storage-init` - one-shot job: creates buckets, enables default encryption and TTL. Safe to rerun
+- `storage-init` - one-shot job: creates buckets, enables default encryption and TTL, uploads the generic drone photo. Safe to rerun
 
 ## Buckets and key tree
 
@@ -19,6 +19,7 @@ geozone/                                        private, read by presigned URLs
   geometry/{country}/... activity/{country}/...
 catalog/                                        public read, no encryption
   models/{model_id}/{uuid}.webp
+  defaults/generic.webp
 ```
 
 - `verification` - documents of a `verification_request`, visible only to the moderator who reviews it.
@@ -55,6 +56,9 @@ Which prefix a user may touch (`requests/{id}` for the assigned moderator, `pilo
 - `catalog/` holds one photo per catalog drone model, `model.photo_path` stores the key without the bucket name
 - Served directly, without signing: `{STORAGE_PUBLIC_URL}/catalog/{key}`. API returns it as `photo_url`.
   A CDN can be put in front of `STORAGE_PUBLIC_URL` without code changes
+- A model without `photo_path` (a model a pilot typed in, a catalog model with no photo yet) gets `defaults/generic.webp` as `photo_url`.
+  `storage-init` uploads it from `data/photo/generic.webp` on every run, with `Cache-Control: public, max-age=86400` since the key is fixed.
+  To change it, replace the file and rerun `storage-init`
 - Keys are random and never overwritten, objects are stored with `Cache-Control: public, max-age=31536000, immutable`.
   A new photo gets a new key, the old object is deleted after the database points to the new one
 - Uploads: moderator only, up to 5 MB, JPEG, PNG or WebP detected by file signature, from 256 px on the longer side to 40 megapixels.

@@ -21,6 +21,12 @@ for bucket in verification organizer wiki geozone catalog; do
     fi
 done
 
+# The key is fixed, so the photo is overwritten on every run and cached for a day only
+s3 -o /dev/null -X PUT -T /seed/photo/generic.webp \
+    -H "Content-Type: image/webp" -H "Cache-Control: public, max-age=86400" \
+    "${S3}/catalog/defaults/generic.webp"
+echo "Generic drone photo uploaded to catalog"
+
 for bucket in verification organizer; do
     s3 -o /dev/null -X PUT "${S3}/${bucket}?encryption" -d "${ENCRYPTION}"
     echo "Bucket ${bucket} encrypted by default"

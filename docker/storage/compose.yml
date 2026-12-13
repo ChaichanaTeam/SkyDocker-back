@@ -37,6 +37,9 @@ services:
       STORAGE_ADMIN_KEY: ${STORAGE_ADMIN_KEY}
       STORAGE_ADMIN_SECRET: ${STORAGE_ADMIN_SECRET}
       WEED_JWT_FILER_SIGNING_KEY: ${STORAGE_FILER_JWT_KEY}
+    volumes:
+      # files put into the buckets, e.g. the generic drone photo
+      - ../../data/photo:/seed/photo:ro
     networks:
       - backend
     depends_on:
