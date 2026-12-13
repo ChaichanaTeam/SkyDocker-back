@@ -23,6 +23,7 @@ __all__ = [
     "VERIFICATION_BUCKET",
     "ORGANIZER_BUCKET",
     "GEOZONE_BUCKET",
+    "CATALOG_BUCKET",
     "MAX_DOCUMENTS",
     "MAX_DOCUMENT_SIZE",
     "MULTIPART_OVERHEAD",
@@ -39,4 +40,4 @@ from .keys import (
     geometry_prefix, geometry_key, geometry_diff_prefix, geometry_diff_key, geometry_manifest_key,
     activity_prefix, activity_key, activity_manifest_key,
 )
-from .constants import MAX_DOCUMENTS, MAX_DOCUMENT_SIZE, MULTIPART_OVERHEAD, ORGANIZER_BUCKET, VERIFICATION_BUCKET, GEOZONE_BUCKET
+from .constants import MAX_DOCUMENTS, MAX_DOCUMENT_SIZE, MULTIPART_OVERHEAD, ORGANIZER_BUCKET, VERIFICATION_BUCKET, GEOZONE_BUCKET, CATALOG_BUCKET
