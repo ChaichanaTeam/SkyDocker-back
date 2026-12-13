@@ -83,6 +83,10 @@ def _moderator_auth(token: Optional[str]) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"} if token is not None else {}
 
 
+def moderator_catalog(client: Client, token: Optional[str], get_endpoint_link: EndpointCreator) -> Response:
+    return client.get(get_endpoint_link("live", "drone-models/catalog"), headers=_moderator_auth(token))
+
+
 def create_model(client: Client, token: Optional[str], get_endpoint_link: EndpointCreator, body: dict[str, Any]) -> Response:
     return client.post(get_endpoint_link("live", "drone-models/"), headers=_moderator_auth(token), json=body)
 
