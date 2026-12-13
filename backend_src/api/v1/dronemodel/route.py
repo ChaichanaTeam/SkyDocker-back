@@ -1,8 +1,8 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, status
 from redis_fastapi import AsyncRedisDep
 
 from backend_src.api.dependencies import AsyncDBDep, CurrentModerator, CurrentPilot
-from .schema import ModelCorrection, ModelReplacement
+from .schema import DroneModelCreate, ModelCorrection, ModelReplacement
 from . import docs
 from . import service
 
@@ -13,6 +13,11 @@ router = APIRouter(prefix="/drone-models", **docs.ROUTER)
 @router.get("/", **docs.GET_CATALOG)
 async def get_catalog(pilot: CurrentPilot, db: AsyncDBDep):
     return await service.get_catalog(db)
+
+
+@router.post("/", status_code=status.HTTP_201_CREATED, **docs.CREATE)
+async def create(data: DroneModelCreate, moderator: CurrentModerator, db: AsyncDBDep):
+    return await service.create(data, db)
 
 
 @router.get("/unverified", **docs.LIST_UNVERIFIED)

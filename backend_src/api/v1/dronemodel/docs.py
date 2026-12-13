@@ -20,6 +20,18 @@ GET_CATALOG = {
     "response_model": list[DroneModelRead],
 }
 
+CREATE = {
+    "summary": "Add a drone model to the catalog",
+    "description": "For a model no pilot typed in yet: every value comes from the official specification "
+                    "and the model goes straight into the catalog.\n\n" + MODERATOR_AUTH,
+    "response_model": DroneModelRead,
+    "responses": {
+        201: { "description": "Model added to the catalog" },
+        401: MODERATOR_401,
+        422: { "description": "Missing or invalid values, `unknown` category" }
+    }
+}
+
 LIST_UNVERIFIED = {
     "summary": "List drone models pilots typed in",
     "description": "Models added with `custom_model` that are not in the catalog yet, the oldest first, "

@@ -7,11 +7,24 @@ from backend_src.cache import AsyncRedisSession, REVIEW_LOCK_TTL_SECONDS, acquir
 from backend_src.db import AsyncDBSession, Queries
 from backend_src.dronepark import class_mass_conflict, model_key, take_off_mass
 from backend_src.models import AfdModerator, Drone, Model
-from .schema import ClassConflict, ModelCorrection, ModelDroneRead, ModelReplacement, ModelReview, UnverifiedModelRead
+from .schema import (
+    ClassConflict, DroneModelCreate, ModelCorrection, ModelDroneRead, ModelReplacement, ModelReview, UnverifiedModelRead,
+)
 
 
 async def get_catalog(db: AsyncDBSession) -> list[Model]:
     return await Queries.Model.get_verified(db)
+
+
+async def create(data: DroneModelCreate, db: AsyncDBSession) -> Model:
+    """Puts the model straight into the catalog, no pilot typed it in."""
+    model = Model(**data.model_dump(), is_model_verified=True)
+    db.add(model)
+    await db.flush()
+    model_id = model.id
+    await db.commit()
+
+    return await Queries.Model.get_by_id(model_id, db) # type: ignore[return-value]
 
 
 async def list_unverified(db: AsyncDBSession) -> list[UnverifiedModelRead]:
