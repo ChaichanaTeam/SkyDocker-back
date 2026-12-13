@@ -27,8 +27,32 @@ def _public(url: str) -> httpx.Response:
     return httpx.get(url)
 
 
-def test_new_model_has_no_photo(model: dict):
-    assert model["photo_url"] is None, f"A model without a photo must have no photo_url: {model}"
+def _assert_generic(url: str | None) -> None:
+    assert url and url.endswith("/catalog/defaults/generic.webp"), f"A model without a photo must show the generic one: {url}"
+    assert "X-Amz-" not in url, f"The generic photo must be served directly, not by a presigned link: {url}"
+
+    served = _public(url)
+    assert served.status_code == 200, f"storage-init must upload the generic photo: {served.status_code}"
+    assert served.headers.get("content-type") == "image/webp", f"Wrong type: {served.headers}"
+    stored = images.read(served.content)
+    assert (stored.format, stored.size) == ("WEBP", (512, 512)), f"The generic photo must be a 512x512 WebP: {stored.format} {stored.size}"
+
+
+def test_new_model_has_generic_photo(model: dict):
+    _assert_generic(model["photo_url"])
+
+
+def test_custom_drone_has_generic_photo(client: Client, drone_owner: UserInfo, moderator: str, get_endpoint_link: EndpointCreator):
+    r = add_drone(client, drone_owner, get_endpoint_link, drone_body())
+    assert r.status_code == 201, f"Drone with its own model was not added: {r.text}"
+    drone = r.json()
+
+    try:
+        _assert_generic(drone["model"]["photo_url"])
+        stored = own_drone(client, drone_owner, get_endpoint_link, drone["id"]).json()
+        _assert_generic(stored["model"]["photo_url"])
+    finally:
+        remove_custom_drone(client, drone_owner, get_endpoint_link, drone, moderator)
 
 
 PHOTOS = {"jpeg": JPEG_PHOTO, "png": PNG_PHOTO, "webp": WEBP_PHOTO}
@@ -106,12 +130,16 @@ def test_photo_too_large(client: Client, moderator: str, get_endpoint_link: Endp
     assert r.status_code == 413, f"A photo over 5 MB must be refused: {r.text}"
 
 
-def test_delete_photo(client: Client, moderator: str, get_endpoint_link: EndpointCreator, model: dict):
+def test_delete_photo(
+    client: Client, drone_owner: UserInfo, moderator: str, get_endpoint_link: EndpointCreator, model: dict,
+):
     url = set_model_photo(client, moderator, get_endpoint_link, model["id"]).json()["photo_url"]
 
     r = delete_model_photo(client, moderator, get_endpoint_link, model["id"])
     assert r.status_code == 204, f"Photo was not removed: {r.text}"
     assert _public(url).status_code == 404, "The removed photo must be gone from the storage"
+    listed = next(m for m in drone_models(client, drone_owner, get_endpoint_link).json() if m["id"] == model["id"])
+    _assert_generic(listed["photo_url"])
 
     r = delete_model_photo(client, moderator, get_endpoint_link, model["id"])
     assert r.status_code == 204, f"Removing a missing photo must succeed: {r.text}"
